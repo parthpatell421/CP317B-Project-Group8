@@ -1,0 +1,81 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Reservation
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <div class="confirmation-icon">✓</div>
+
+        <p class="eyebrow">
+            RESERVATION RECEIVED
+        </p>
+
+        <h1>Your reservation is pending!</h1>
+
+        <p>
+            Your rental request has been saved.
+            Payment and final confirmation
+            are not yet available.
+        </p>
+
+        <div class="confirmation-details">
+
+            <h2>Booking Summary</h2>
+
+            <p>
+                <strong>Booking Number:</strong>
+                #{{ reservation.id }}
+            </p>
+
+            <p>
+                <strong>Vehicle:</strong>
+                {{ reservation.make }}
+                {{ reservation.model }}
+            </p>
+
+            <p>
+                <strong>Customer:</strong>
+                {{ reservation.customer_name }}
+            </p>
+
+            <p>
+                <strong>Pickup:</strong>
+                {{ reservation.pickup_date }}
+            </p>
+
+            <p>
+                <strong>Return:</strong>
+                {{ reservation.return_date }}
+            </p>
+
+            <p>
+                <strong>Total:</strong>
+                {{ reservation.total_cents | cad }}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                {{ reservation.status }}
+            </p>
+
+        </div>
+
+        <a
+            href="{{ url_for('cars') }}"
+            class="primary-button"
+        >
+            Browse More Vehicles
+        </a>
+
+    </section>
+
+</main>
+
+{% endblock %}

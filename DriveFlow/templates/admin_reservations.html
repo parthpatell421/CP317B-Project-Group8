@@ -1,0 +1,93 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Staff Reservations
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <a href="{{ url_for('admin') }}" class="back-link">
+        ← Back to Admin
+    </a>
+
+    <section class="section-heading">
+        <p class="eyebrow">RENTAL MANAGEMENT</p>
+        <h1>Customer Reservations</h1>
+        <p>View saved booking requests.</p>
+    </section>
+
+    <section class="admin-panel">
+
+        <div class="table-wrapper">
+
+            <table class="admin-table">
+
+                <thead>
+                    <tr>
+                        <th>Booking</th>
+                        <th>Customer</th>
+                        <th>Vehicle</th>
+                        <th>Pickup</th>
+                        <th>Return</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Contact</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for booking in reservations %}
+
+                    <tr>
+                        <td>#{{ booking.id }}</td>
+
+                        <td>{{ booking.customer_name }}</td>
+
+                        <td>
+                            {{ booking.make }}
+                            {{ booking.model }}
+                        </td>
+
+                        <td>{{ booking.pickup_date }}</td>
+                        <td>{{ booking.return_date }}</td>
+
+                        <td>
+                            {{ booking.total_cents | cad }}
+                        </td>
+
+                        <td>{{ booking.status }}</td>
+
+                        <td>
+                            <a
+                                class="small-button"
+                                href="mailto:{{ booking.customer_email }}?subject={{ ('DriveFlow Booking ' ~ booking.id)|urlencode }}"
+                            >
+                                Contact
+                            </a>
+                        </td>
+                    </tr>
+
+                    {% else %}
+
+                    <tr>
+                        <td colspan="8">
+                            No reservations have been created.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+    </section>
+
+</main>
+
+{% endblock %}

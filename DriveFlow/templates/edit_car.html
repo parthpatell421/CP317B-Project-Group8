@@ -1,0 +1,112 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Edit Vehicle
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <a href="{{ url_for('admin') }}" class="back-link">
+        ← Back to Admin
+    </a>
+
+    <section class="admin-panel">
+
+        <h1>Edit Vehicle</h1>
+
+        <form
+            action="{{ url_for(
+                'admin_edit_car',
+                car_id=car.id
+            ) }}"
+            method="POST"
+            class="admin-form"
+        >
+
+            <label for="make">Make</label>
+            <input
+                id="make"
+                name="make"
+                value="{{ car.make }}"
+                maxlength="80"
+                required
+            >
+
+            <label for="model">Model</label>
+            <input
+                id="model"
+                name="model"
+                value="{{ car.model }}"
+                maxlength="80"
+                required
+            >
+
+            <label for="category">Category</label>
+            <select id="category" name="category">
+
+                {% for category in ["SUV", "Sedan", "Minivan"] %}
+                    <option
+                        value="{{ category }}"
+                        {% if car.category == category %}
+                            selected
+                        {% endif %}
+                    >
+                        {{ category }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <label for="seats">Seats</label>
+            <input
+                id="seats"
+                name="seats"
+                type="number"
+                min="1"
+                max="30"
+                value="{{ car.seats }}"
+                required
+            >
+
+            <label for="daily_price">
+                Daily Price (CAD)
+            </label>
+            <input
+                id="daily_price"
+                name="daily_price"
+                type="number"
+                min="0"
+                step="0.01"
+                value="{{ '%.2f'|format(car.daily_price_cents / 100) }}"
+                required
+            >
+
+            <label for="available">Availability</label>
+            <select id="available" name="available">
+
+                <option value="1"
+                    {% if car.available %}selected{% endif %}>
+                    Available
+                </option>
+
+                <option value="0"
+                    {% if not car.available %}selected{% endif %}>
+                    Unavailable
+                </option>
+
+            </select>
+
+            <button type="submit" class="primary-button">
+                Save Changes
+            </button>
+
+        </form>
+
+    </section>
+
+</main>
+
+{% endblock %}

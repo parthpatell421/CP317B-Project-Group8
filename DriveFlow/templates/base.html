@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        {% block title %}DriveFlow{% endblock %}
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+    <script
+        src="{{ url_for('static', filename='js/main.js') }}"
+        defer>
+    </script>
+</head>
+
+<body>
+
+    <header class="topbar">
+
+        <a href="{{ url_for('home') }}" class="brand">
+            <span class="brand-logo">D</span>
+
+            <span class="brand-name">
+                <strong>DRIVEFLOW</strong>
+                <small>CAR RENTAL COMPANY</small>
+            </span>
+        </a>
+
+        <div class="header-actions">
+
+            <a
+                href="{{ url_for('cars') }}"
+                class="nav-link"
+            >
+                Vehicles
+            </a>
+
+            <button
+                type="button"
+                id="menu-button"
+                class="menu-button"
+                aria-label="Toggle navigation"
+                aria-expanded="false"
+                aria-controls="main-menu"
+            >
+                ☰
+            </button>
+
+        </div>
+
+        
+<nav id="main-menu" class="dropdown-menu" hidden>
+
+    <a href="{{ url_for('home') }}">
+        Home
+    </a>
+
+    <a href="{{ url_for('cars') }}">
+        Browse Cars
+    </a>
+
+    <a href="{{ url_for('admin') }}">
+        Admin Demo
+    </a>
+
+    <a href="{{ url_for('admin_reservations') }}">
+        Staff Reservations
+    </a>
+
+</nav>
+
+
+    </header>
+
+    {% block content %}{% endblock %}
+
+    <footer class="site-footer">
+        <p>© DriveFlow — CP317 Group 08</p>
+        <p>Software Engineering Project Prototype</p>
+    </footer>
+
+</body>
+</html>

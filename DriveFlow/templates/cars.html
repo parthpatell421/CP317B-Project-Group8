@@ -1,0 +1,106 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Vehicles
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="section-heading">
+
+        <p class="eyebrow">
+            A CAR FOR EVERY JOURNEY
+        </p>
+
+        <h1>Find your perfect ride.</h1>
+
+        <div class="filters">
+
+            {% for category in
+                ["All", "SUV", "Sedan", "Minivan"] %}
+
+                <a
+                    href="{{ url_for(
+                        'cars',
+                        category=category
+                    ) }}"
+                    class="filter-pill
+                    {% if selected_category == category %}
+                        active
+                    {% endif %}"
+                >
+                    {{ "All Cars"
+                       if category == "All"
+                       else category }}
+                </a>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+    <section class="vehicle-grid">
+
+        {% for car in cars %}
+
+            <article class="vehicle-card">
+
+                <div class="vehicle-image">
+
+                    <span class="vehicle-type">
+                        {{ car.category }}
+                    </span>
+
+                    <span class="vehicle-icon">🚘</span>
+
+                </div>
+
+                <div class="vehicle-content">
+
+                    <h2>
+                        {{ car.make }} {{ car.model }}
+                    </h2>
+
+                    <p>{{ car.seats }} seats</p>
+
+                    <div class="vehicle-bottom">
+
+                        <div>
+                            <strong>
+                                {{ car.daily_price_cents | cad }}
+                            </strong>
+                            <small>/ day</small>
+                        </div>
+
+                        <a
+                            href="{{ url_for(
+                                'car_details',
+                                car_id=car.id
+                            ) }}"
+                            class="round-button"
+                            aria-label="View vehicle details"
+                        >
+                            +
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </article>
+
+        {% else %}
+
+            <p>No vehicles were found.</p>
+
+        {% endfor %}
+
+    </section>
+
+</main>
+
+{% endblock %}

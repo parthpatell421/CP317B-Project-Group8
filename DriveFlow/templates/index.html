@@ -1,0 +1,77 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Home
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="hero">
+
+        <div class="hero-content">
+
+            <p class="eyebrow">
+                PREMIUM RENTAL EXPERIENCE
+            </p>
+
+            <h1>
+                Drive<br>
+                your way.
+            </h1>
+
+            <p class="hero-description">
+                Find a vehicle that suits your journey.
+                Browse our selection and discover your
+                next rental with DriveFlow.
+            </p>
+
+            <a
+                href="{{ url_for('cars') }}"
+                class="primary-button"
+            >
+                Explore Vehicles
+            </a>
+
+        </div>
+
+        <div class="hero-visual">
+
+            <div class="hero-decoration">
+                DRIVEFLOW
+            </div>
+
+            <div class="car-placeholder">
+                <span class="placeholder-icon">🚘</span>
+                <span>YOUR NEXT DRIVE</span>
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="home-features">
+
+        <div>
+            <h2>Choose your ride.</h2>
+            <p>
+                Browse our range of sedans,
+                SUVs, and other vehicles.
+            </p>
+        </div>
+
+        <div>
+            <h2>Travel your way.</h2>
+            <p>
+                View vehicle information
+                and compare rental rates.
+            </p>
+        </div>
+
+    </section>
+
+</main>
+
+{% endblock %}

@@ -1,0 +1,194 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Vehicle Details
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <a href="{{ url_for('cars') }}" class="back-link">
+        ← Back to Vehicles
+    </a>
+
+    <section class="details-layout">
+
+        <div class="details-image">
+
+            <span class="details-icon">🚘</span>
+
+            <p>
+                {{ car.make }} {{ car.model }}
+            </p>
+
+        </div>
+
+        <div class="details-content">
+
+            <p class="eyebrow">
+                VEHICLE INFORMATION
+            </p>
+
+            <h1>
+                {{ car.make }} {{ car.model }}
+            </h1>
+
+            <div class="spec-list">
+
+                <p>
+                    <strong>Category</strong>
+                    <span>{{ car.category }}</span>
+                </p>
+
+                <p>
+                    <strong>Seats</strong>
+                    <span>{{ car.seats }}</span>
+                </p>
+
+                <p>
+                    <strong>Status</strong>
+
+                    {% if car.available %}
+                        <span class="available">Available</span>
+                    {% else %}
+                        <span class="unavailable">Unavailable</span>
+                    {% endif %}
+
+                </p>
+
+            </div>
+
+            <div class="vehicle-price">
+
+                <strong>
+                    {{ car.daily_price_cents | cad }}
+                </strong>
+
+                <span>per day</span>
+
+            </div>
+
+            
+<!-- RESERVATION FORM -->
+
+<section class="reservation-section">
+
+    <h2>Reserve This Vehicle</h2>
+
+    <p>
+        Select your rental dates and enter
+        your information below.
+    </p>
+
+    {% if error is defined and error %}
+        <p class="form-error" role="alert">
+            {{ error }}
+        </p>
+    {% endif %}
+
+    {% if car.available %}
+
+        <form
+            action="{{ url_for(
+                'reserve_car',
+                car_id=car.id
+            ) }}"
+            method="POST"
+            class="reservation-form"
+        >
+
+            <label for="customer_name">
+                Full Name
+            </label>
+
+            <input
+                type="text"
+                id="customer_name"
+                name="customer_name"
+                maxlength="100"
+                required
+            >
+
+            <label for="customer_email">
+                Email Address
+            </label>
+
+            <input
+                type="email"
+                id="customer_email"
+                name="customer_email"
+                maxlength="254"
+                required
+            >
+
+            <label for="pickup_date">
+                Pickup Date
+            </label>
+
+            <input
+                type="date"
+                id="pickup_date"
+                name="pickup_date"
+                required
+            >
+
+            <label for="return_date">
+                Return Date
+            </label>
+
+            <input
+                type="date"
+                id="return_date"
+                name="return_date"
+                required
+            >
+
+            <button
+                type="submit"
+                class="primary-button"
+            >
+                Request Reservation
+            </button>
+
+        </form>
+
+    {% else %}
+
+        <p class="unavailable">
+            This car is currently unavailable.
+        </p>
+
+    {% endif %}
+
+</section>
+
+
+        </div>
+
+    </section>
+
+    <section class="reviews-section">
+        <h2>Customer Reviews</h2>
+
+        {% for review in reviews %}
+
+            <article class="review-card">
+                <strong>{{ review.reviewer_name }}</strong>
+                <p>
+                    Rating: {{ review.rating }}/5
+                </p>
+                <p>{{ review.comment }}</p>
+            </article>
+
+        {% else %}
+
+            <p>No reviews available for this vehicle yet.</p>
+
+        {% endfor %}
+    </section>
+
+</main>
+
+{% endblock %}
