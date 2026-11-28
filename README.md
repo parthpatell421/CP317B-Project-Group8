@@ -74,12 +74,5 @@ Each developer has their own local database.
 - static/images/ — Vehicle images
 - tests/ — Automated tests
 
-## Development Notes
-
-- Do not commit passwords, API keys, or real customer data.
-- Use fictional information when testing.
-- Create a separate branch for each feature.
-- Test changes before requesting a merge.
-- The admin dashboard is not yet secured for public deployment.
 
 
