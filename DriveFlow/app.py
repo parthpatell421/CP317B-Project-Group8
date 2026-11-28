@@ -1,3 +1,5 @@
+
+from datetime import date
 from decimal import (
     Decimal,
     InvalidOperation
@@ -23,7 +25,10 @@ from database import (
     get_all_reservations,
     add_car,
     update_car,
-    update_car_availability
+    update_car_availability,
+    simulate_payment,
+    get_latest_simulated_payment,
+    get_reservation_by_token
 )
 
 app = Flask(__name__)
@@ -288,6 +293,72 @@ def admin_reservations():
     return render_template(
         "admin_reservations.html",
         reservations=reservations
+    )
+
+
+# ----------------------------------
+# SPRINT 03 - DEMO CHECKOUT
+# ----------------------------------
+
+@app.route("/demo-checkout/<token>")
+def demo_checkout(token):
+    reservation = get_reservation_by_token(token)
+
+    if reservation is None:
+        abort(404)
+
+    if reservation["status"] != "Pending":
+        return redirect(
+            url_for("demo_payment_result", token=token)
+        )
+
+    return render_template(
+        "demo_checkout.html",
+        reservation=reservation
+    )
+
+
+# ----------------------------------
+# PROCESS SIMULATED PAYMENT
+# ----------------------------------
+
+@app.route(
+    "/demo-checkout/<token>/submit",
+    methods=["POST"]
+)
+def submit_demo_payment(token):
+    outcome = request.form.get("outcome", "")
+
+    try:
+        simulate_payment(token, outcome)
+
+    except ValueError as error:
+        return str(error), 400
+
+    return redirect(
+        url_for("demo_payment_result", token=token)
+    )
+
+
+# ----------------------------------
+# SIMULATED PAYMENT RESULT
+# ----------------------------------
+
+@app.route("/demo-payment-result/<token>")
+def demo_payment_result(token):
+    reservation = get_reservation_by_token(token)
+
+    if reservation is None:
+        abort(404)
+
+    payment = get_latest_simulated_payment(
+        reservation["id"]
+    )
+
+    return render_template(
+        "demo_payment_result.html",
+        reservation=reservation,
+        payment=payment
     )
 
 

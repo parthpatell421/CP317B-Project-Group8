@@ -67,6 +67,56 @@ DriveFlow | Reservation
 
         </div>
 
+<!-- SPRINT 03 - PAYMENT SUMMARY -->
+
+
+<section class="payment-summary">
+
+    <h2>Rental Payment Summary</h2>
+
+    <div class="payment-row">
+        <span>Rental Amount</span>
+        <strong>
+            {{ reservation.total_cents | cad }}
+        </strong>
+    </div>
+
+    <div class="payment-row payment-total">
+        <span>Total (CAD)</span>
+        <strong>
+            {{ reservation.total_cents | cad }}
+        </strong>
+    </div>
+
+    <p class="form-note">
+        Base rental only. Taxes, deposits, and
+        additional fees are not calculated.
+    </p>
+
+    {% if reservation.status == "Pending" %}
+
+        <a
+            href="{{ url_for(
+                'demo_checkout',
+                token=reservation.access_token
+            ) }}"
+            class="primary-button"
+        >
+            Proceed to Demo Checkout
+        </a>
+
+    {% elif reservation.status == "Confirmed" %}
+
+        <p class="payment-success">
+            Simulated payment completed.
+            Reservation confirmed.
+        </p>
+
+    {% endif %}
+
+</section>
+
+
         <a
             href="{{ url_for('cars') }}"
             class="primary-button"

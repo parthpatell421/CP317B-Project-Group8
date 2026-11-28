@@ -63,6 +63,23 @@ def initialize_database():
                 FOREIGN KEY (car_id) REFERENCES cars(id)
             )
         """)
+        
+        
+        
+        # Sprint 03 - Simulated payments
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS simulated_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reservation_id INTEGER NOT NULL,
+                amount_cents INTEGER NOT NULL,
+                outcome TEXT NOT NULL
+                    CHECK(outcome IN ('Success', 'Failed')),
+                created_at TEXT NOT NULL
+                    DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (reservation_id)
+                    REFERENCES reservations(id)
+            )
+        """)
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -324,3 +341,77 @@ def update_car_availability(car_id, available):
             WHERE id = ?
         """, (available, car_id))
 
+
+# ----------------------------------
+# SPRINT 03 - SIMULATED CHECKOUT
+# ----------------------------------
+
+def simulate_payment(token, outcome):
+    if outcome not in ("Success", "Failed"):
+        raise ValueError("Invalid simulation outcome.")
+
+    conn = get_connection()
+
+    try:
+        # Lock writes during the status update.
+        conn.execute("BEGIN IMMEDIATE")
+
+        reservation = conn.execute("""
+            SELECT *
+            FROM reservations
+            WHERE access_token = ?
+        """, (token,)).fetchone()
+
+        if reservation is None:
+            raise ValueError("Reservation not found.")
+
+        if reservation["status"] != "Pending":
+            raise ValueError(
+                "This reservation is no longer pending."
+            )
+
+        # The amount comes from the stored reservation,
+        # never from browser input.
+        amount_cents = reservation["total_cents"]
+
+        conn.execute("""
+            INSERT INTO simulated_payments (
+                reservation_id,
+                amount_cents,
+                outcome
+            )
+            VALUES (?, ?, ?)
+        """, (
+            reservation["id"],
+            amount_cents,
+            outcome
+        ))
+
+        if outcome == "Success":
+            conn.execute("""
+                UPDATE reservations
+                SET status = 'Confirmed'
+                WHERE id = ?
+                  AND status = 'Pending'
+            """, (reservation["id"],))
+
+        conn.commit()
+        return outcome
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+def get_latest_simulated_payment(reservation_id):
+    with get_connection() as conn:
+        return conn.execute("""
+            SELECT *
+            FROM simulated_payments
+            WHERE reservation_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+        """, (reservation_id,)).fetchone()

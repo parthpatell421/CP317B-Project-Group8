@@ -1,0 +1,100 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Demo Payment Result
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <p class="demo-notice">
+            SIMULATED PAYMENT — NO MONEY TRANSFERRED
+        </p>
+
+        {% if reservation.status == "Confirmed" %}
+
+            <div class="confirmation-icon">✓</div>
+
+            <h1>Reservation Confirmed!</h1>
+
+            <p class="payment-success">
+                Simulated payment successful.
+                Your demo booking is confirmed.
+            </p>
+
+        {% elif payment and payment.outcome == "Failed" %}
+
+            <h1>Payment Unsuccessful</h1>
+
+            <p class="form-error">
+                The simulated payment failed.
+                Your reservation remains pending.
+            </p>
+
+        {% else %}
+
+            <h1>Payment Pending</h1>
+
+            <p>
+                No successful simulated payment
+                has been recorded yet.
+            </p>
+
+        {% endif %}
+
+        <div class="confirmation-details">
+
+            <h2>Booking Details</h2>
+
+            <p>
+                <strong>Booking:</strong>
+                #{{ reservation.id }}
+            </p>
+
+            <p>
+                <strong>Vehicle:</strong>
+                {{ reservation.make }}
+                {{ reservation.model }}
+            </p>
+
+            <p>
+                <strong>Total:</strong>
+                {{ reservation.total_cents | cad }}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                {{ reservation.status }}
+            </p>
+
+        </div>
+
+        {% if reservation.status == "Pending" %}
+
+            <a
+                href="{{ url_for(
+                    'demo_checkout',
+                    token=reservation.access_token
+                ) }}"
+                class="primary-button"
+            >
+                Try Again
+            </a>
+
+        {% endif %}
+
+        <p>
+            <a href="{{ url_for('cars') }}">
+                Return to Vehicle Listings
+            </a>
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}
