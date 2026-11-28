@@ -1,0 +1,119 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Demo Checkout
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <p class="eyebrow">DRIVEFLOW CHECKOUT</p>
+
+        <h1>Complete Your Rental</h1>
+
+        <p class="demo-notice">
+            DEMONSTRATION ONLY —
+            NO REAL PAYMENT WILL BE PROCESSED
+        </p>
+
+        <div class="confirmation-details">
+
+            <h2>Rental Summary</h2>
+
+            <div class="payment-row">
+                <span>Booking Number</span>
+                <strong>#{{ reservation.id }}</strong>
+            </div>
+
+            <div class="payment-row">
+                <span>Vehicle</span>
+                <strong>
+                    {{ reservation.make }}
+                    {{ reservation.model }}
+                </strong>
+            </div>
+
+            <div class="payment-row">
+                <span>Pickup Date</span>
+                <strong>
+                    {{ reservation.pickup_date }}
+                </strong>
+            </div>
+
+            <div class="payment-row">
+                <span>Return Date</span>
+                <strong>
+                    {{ reservation.return_date }}
+                </strong>
+            </div>
+
+            <div class="payment-row payment-total">
+                <span>Total Rental Cost</span>
+                <strong>
+                    {{ reservation.total_cents | cad }}
+                </strong>
+            </div>
+
+        </div>
+
+        <div class="demo-payment-method">
+            <h2>Payment Method</h2>
+
+            <p>Demo Visa •••• 4242</p>
+
+            <p class="form-note">
+                This is a fictional payment method.
+                No card numbers or banking information
+                are collected.
+            </p>
+        </div>
+
+        <h2>Choose a Test Outcome</h2>
+
+        <div class="demo-actions">
+
+            <form
+                method="POST"
+                action="{{ url_for(
+                    'submit_demo_payment',
+                    token=reservation.access_token
+                ) }}"
+            >
+                <button
+                    name="outcome"
+                    value="Success"
+                    type="submit"
+                    class="primary-button"
+                >
+                    Simulate Successful Payment
+                </button>
+            </form>
+
+            <form
+                method="POST"
+                action="{{ url_for(
+                    'submit_demo_payment',
+                    token=reservation.access_token
+                ) }}"
+            >
+                <button
+                    name="outcome"
+                    value="Failed"
+                    type="submit"
+                    class="demo-fail-button"
+                >
+                    Simulate Failed Payment
+                </button>
+            </form>
+
+        </div>
+
+    </section>
+
+</main>
+
+{% endblock %}
