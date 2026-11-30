@@ -34,26 +34,6 @@ This is a local academic prototype.
 5. Install dependencies.
 6. Run the Flask application.
 
-### macOS / Linux
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python app.py
-```
-
-### Windows (PowerShell)
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe app.py
-```
-
-Open the local address printed by Flask,
-usually http://127.0.0.1:5000
-
 ## Database
 
 SQLite is used for local development.
