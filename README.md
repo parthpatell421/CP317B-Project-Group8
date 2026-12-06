@@ -86,10 +86,9 @@ customer and vehicle:
 - **Your usual ride (10%):** Book a category tied for your most rented,
   with at least two paid bookings in that category.
 - **Frequent renter reward (15%):** Earn one coupon after every six paid rentals. Unused rewards carry over.
-- **Welcome back (10%):** Return after at least 60 days without a successful payment.
 
 Choose one offer under **Your coupons** and select **Update coupon**. Usual
-ride and welcome back are each available once per booking email. Frequent
+ride is available once per booking email. Frequent
 renter rewards can be earned repeatedly, and a reward booking counts toward
 the next reward. Coupons are redeemed only on successful payment, with one
 discount per rental. To demonstrate, pay for three rentals in the same category with

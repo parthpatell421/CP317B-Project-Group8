@@ -61,6 +61,7 @@ CUSTOMER_FORM_ENDPOINTS = {
 
 @app.before_request
 def load_customer():
+    # Load the signed-in account and reject customer forms with an invalid CSRF token.
     customer_id = session.get("customer_id")
     g.customer = get_customer(customer_id) if customer_id is not None else None
     g.welcome_remaining = (
@@ -91,6 +92,7 @@ def account_destination(car_id):
 
 
 def handle_account_form(signup):
+    # Share validation between signup and login, then remember the account in the session.
     car_id = request.values.get("car_id", type=int)
     if g.customer:
         return redirect(account_destination(car_id))
@@ -148,6 +150,7 @@ def logout():
 
 
 def customer_reservation(token):
+    # A booking token alone is insufficient: the signed-in account must own this reservation.
     reservation = get_reservation_by_token(token)
     if (not g.customer or reservation is None or
             reservation["customer_email"].strip().lower() != g.customer["email"]):
@@ -178,6 +181,7 @@ def cars():
     else:
         vehicles = get_all_cars(category)
 
+    # Show introductory prices to guests and accounts with welcome rentals remaining.
     welcome_prices = {
         car["id"]: car["daily_price_cents"] - welcome_savings(car["daily_price_cents"])
         for car in vehicles if g.welcome_remaining and car["available"] and car["daily_price_cents"] > 0
@@ -442,6 +446,7 @@ def demo_checkout(token):
 
 @app.post("/demo-checkout/<token>/coupon")
 def demo_checkout_coupon(token):
+    # Verify ownership before accepting a coupon choice; eligibility is checked in the database.
     customer_reservation(token)
     try:
         apply_checkout_coupon(token, request.form.get("coupon_code", ""))

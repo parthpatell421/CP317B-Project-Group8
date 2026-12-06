@@ -378,6 +378,7 @@ def update_car_availability(car_id, available):
 # ----------------------------------
 
 def available_coupons(reservation):
+    # Build checkout choices from this customer's history and the selected car category.
     with get_connection() as conn:
         category = conn.execute(
             "SELECT category FROM cars WHERE id = ?", (reservation["car_id"],)
@@ -397,6 +398,7 @@ def pending_booking_for_checkout(conn, token):
 
 
 def update_checkout_discount(conn, reservation, code, *, require_eligible=False):
+    # Rebuild the original subtotal and apply one eligible discount, without stacking.
     subtotal = reservation["total_cents"] + reservation["discount_cents"]
     discount = welcome_discount(conn, reservation["customer_email"], subtotal)
     if code:
@@ -422,6 +424,7 @@ def update_checkout_discount(conn, reservation, code, *, require_eligible=False)
 
 
 def apply_checkout_coupon(token, code):
+    # Update the stored quote under a write lock so concurrent checkouts cannot conflict.
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         reservation = pending_booking_for_checkout(conn, token)
@@ -439,6 +442,7 @@ def simulate_payment(token, outcome, reviewed_total_cents):
         conn.execute("BEGIN IMMEDIATE")
 
         reservation = pending_booking_for_checkout(conn, token)
+        # Recheck eligibility at payment time in case another booking used the last reward.
         amount_cents = update_checkout_discount(conn, reservation, reservation["coupon_code"])
 
         # The form acknowledges the displayed price; it never sets the price.
@@ -489,6 +493,7 @@ def get_latest_simulated_payment(reservation_id):
         """, (reservation_id,)).fetchone()
 
 def create_customer(name, email, password_hash):
+    # Store the password hash, never the plain password; duplicate emails return None.
     try:
         with get_connection() as conn:
             return conn.execute("""

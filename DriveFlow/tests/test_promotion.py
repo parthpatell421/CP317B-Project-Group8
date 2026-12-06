@@ -171,14 +171,15 @@ def test_coupon_options_follow_each_customers_history(client):
     assert database.get_reservation_by_token(old_token)["total_cents"] == subtotal
 
 
-def test_returning_customer_gets_comeback_offer_after_60_days(client):
+def test_inactive_customer_cannot_use_removed_comeback_offer(client):
     for day in (1, 2, 3):
         assert pay(client, reserve(client, day)).status_code == 302
     with database.get_connection() as conn:
         conn.execute("UPDATE simulated_payments SET created_at = datetime('now', '-61 days')")
     token = reserve(client, 4)
-    assert b"Welcome back: 10% off" in client.get(f"/demo-checkout/{token}").data
-    assert choose_coupon(client, token, "WELCOME_BACK10").status_code == 200
+    assert b"Welcome back: 10% off" not in client.get(f"/demo-checkout/{token}").data
+    assert b"isn't available" in choose_coupon(client, token, "WELCOME_BACK10").data
+    assert database.get_reservation_by_token(token)["discount_cents"] == 0
     assert pay(client, token).status_code == 302
     token = reserve(client, 5)
     assert b"Welcome back: 10% off" not in client.get(f"/demo-checkout/{token}").data

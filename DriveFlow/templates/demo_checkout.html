@@ -75,6 +75,7 @@ DriveFlow | Demo Checkout
             <p class="form-error" role="alert">That coupon isn't available for this rental.</p>
         {% endif %}
 
+        <!-- Choose one coupon, then submit to recalculate the stored booking total. -->
         {% if coupons or reservation.coupon_code %}
             <section class="demo-payment-method">
                 <h2>Your coupons</h2>
