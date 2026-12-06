@@ -17,6 +17,18 @@ DriveFlow | Vehicles
 
         <h1>Find your perfect ride.</h1>
 
+        {% if welcome_prices %}
+            <aside class="welcome-offer" aria-label="New customer offer">
+                <span class="welcome-offer-label">NEW CUSTOMER OFFER</span>
+                <strong>{{ discount_percent }}% off your first {{ welcome_rentals }} paid rentals</strong>
+                {% if g.customer %}
+                    <p>{{ g.welcome_remaining }} discounted {{ "rental" if g.welcome_remaining == 1 else "rentals" }} left. Applied automatically.</p>
+                {% else %}
+                    <p><a href="{{ url_for('signup') }}">Create an account</a> to get the offer. No code needed.</p>
+                {% endif %}
+            </aside>
+        {% endif %}
+
         <div class="filters">
 
             {% for category in
@@ -55,6 +67,10 @@ DriveFlow | Vehicles
                         {{ car.category }}
                     </span>
 
+                    {% if car.id in welcome_prices %}
+                        <span class="welcome-offer-badge">{{ discount_percent }}% off for new customers</span>
+                    {% endif %}
+
                     <span class="vehicle-icon">🚘</span>
 
                 </div>
@@ -74,6 +90,12 @@ DriveFlow | Vehicles
                                 {{ car.daily_price_cents | cad }}
                             </strong>
                             <small>/ day</small>
+                            {% if car.id in welcome_prices %}
+                                <span class="welcome-preview">
+                                    <strong>{{ welcome_prices[car.id] | cad }}</strong>
+                                    for one day with welcome offer
+                                </span>
+                            {% endif %}
                         </div>
 
                         <a

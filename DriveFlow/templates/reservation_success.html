@@ -55,6 +55,12 @@ DriveFlow | Reservation
                 {{ reservation.return_date }}
             </p>
 
+            {% if reservation.discount_cents %}
+                <p><strong>Rental subtotal:</strong>
+                    {{ (reservation.total_cents + reservation.discount_cents) | cad }}</p>
+                <p><strong>{{ "Coupon: " ~ reservation.coupon_code if reservation.coupon_code else "Welcome discount:" }}</strong> −{{ reservation.discount_cents | cad }}</p>
+            {% endif %}
+
             <p>
                 <strong>Total:</strong>
                 {{ reservation.total_cents | cad }}

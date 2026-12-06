@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}DriveFlow | {{ "Sign up" if signup else "Sign in" }}{% endblock %}
+
+{% block content %}
+<main class="page-container">
+    <section class="confirmation-card account-panel">
+        <p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p>
+        <h1>{{ "Create an account" if signup else "Welcome back" }}</h1>
+        <p>Use the same account for each rental so your eligible offers follow you.</p>
+
+        {% if error %}
+            <p class="form-error" role="alert">{{ error }}</p>
+        {% endif %}
+
+        <form class="reservation-form" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if car_id is not none %}
+                <input type="hidden" name="car_id" value="{{ car_id }}">
+            {% endif %}
+            {% if signup %}
+                <label for="name">Full name</label>
+                <input id="name" name="name" value="{{ name }}" autocomplete="name" required maxlength="100">
+            {% endif %}
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" value="{{ email }}" autocomplete="username" required maxlength="254">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" required maxlength="128"
+                   {% if signup %}minlength="8" autocomplete="new-password"
+                   {% else %}autocomplete="current-password"{% endif %}>
+            {% if signup %}<small>Use at least 8 characters.</small>{% endif %}
+            <button class="primary-button" type="submit">{{ "Create account" if signup else "Sign in" }}</button>
+        </form>
+        <p class="account-switch">
+            {% if signup %}
+                Already have an account? <a href="{{ url_for('login', car_id=car_id) }}">Sign in</a>
+            {% else %}
+                New to DriveFlow? <a href="{{ url_for('signup', car_id=car_id) }}">Create an account</a>
+            {% endif %}
+        </p>
+    </section>
+</main>
+{% endblock %}

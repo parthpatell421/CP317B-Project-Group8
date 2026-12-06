@@ -51,6 +51,17 @@ DriveFlow | Demo Checkout
                 </strong>
             </div>
 
+            {% if reservation.discount_cents %}
+                <div class="payment-row">
+                    <span>Rental Subtotal</span>
+                    <strong>{{ (reservation.total_cents + reservation.discount_cents) | cad }}</strong>
+                </div>
+                <div class="payment-row">
+                    <span>{{ "Coupon: " ~ reservation.coupon_code if reservation.coupon_code else "Welcome Discount" }}</span>
+                    <strong>−{{ reservation.discount_cents | cad }}</strong>
+                </div>
+            {% endif %}
+
             <div class="payment-row payment-total">
                 <span>Total Rental Cost</span>
                 <strong>
@@ -59,6 +70,35 @@ DriveFlow | Demo Checkout
             </div>
 
         </div>
+
+        {% if coupon_error %}
+            <p class="form-error" role="alert">That coupon isn't available for this rental.</p>
+        {% endif %}
+
+        {% if coupons or reservation.coupon_code %}
+            <section class="demo-payment-method">
+                <h2>Your coupons</h2>
+                <p>Choose one offer for this rental. Coupons can’t be combined.</p>
+                <form method="POST" action="{{ url_for('demo_checkout_coupon', token=reservation.access_token) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label>
+                        <input type="radio" name="coupon_code" value="" {% if not reservation.coupon_code %}checked{% endif %}>
+                        No coupon
+                    </label>
+                    {% for coupon in coupons %}
+                        <p>
+                            <label>
+                                <input type="radio" name="coupon_code" value="{{ coupon.code }}"
+                                       {% if reservation.coupon_code == coupon.code %}checked{% endif %}>
+                                <strong>{{ coupon.name }}: {{ coupon.percent }}% off</strong>
+                                <br>{{ coupon.reason }}
+                            </label>
+                        </p>
+                    {% endfor %}
+                    <button class="primary-button" type="submit">Update coupon</button>
+                </form>
+            </section>
+        {% endif %}
 
         <div class="demo-payment-method">
             <h2>Payment Method</h2>
@@ -72,6 +112,13 @@ DriveFlow | Demo Checkout
             </p>
         </div>
 
+        {% if price_changed %}
+            <p class="form-error" role="alert">
+                Your booking total changed. Review the updated amount above
+                before continuing.
+            </p>
+        {% endif %}
+
         <h2>Choose a Test Outcome</h2>
 
         <div class="demo-actions">
@@ -83,6 +130,9 @@ DriveFlow | Demo Checkout
                     token=reservation.access_token
                 ) }}"
             >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="reviewed_total_cents"
+                       value="{{ reservation.total_cents }}">
                 <button
                     name="outcome"
                     value="Success"
@@ -100,6 +150,9 @@ DriveFlow | Demo Checkout
                     token=reservation.access_token
                 ) }}"
             >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="reviewed_total_cents"
+                       value="{{ reservation.total_cents }}">
                 <button
                     name="outcome"
                     value="Failed"

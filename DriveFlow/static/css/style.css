@@ -659,3 +659,79 @@ button {
         gap: 5px;
     }
 }
+
+.welcome-offer {
+    margin-top: 24px;
+    padding: 18px 22px;
+    border-radius: 12px;
+    background: var(--brand);
+    color: white;
+}
+
+.welcome-offer-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+}
+
+.welcome-offer strong {
+    font-size: clamp(1.125rem, 3vw, 1.5rem);
+}
+
+.welcome-offer p {
+    margin: 6px 0 0;
+    color: white;
+    font-size: 14px;
+}
+
+.welcome-offer-badge {
+    position: absolute;
+    top: 48px;
+    left: 15px;
+    border-radius: 30px;
+    padding: 6px 10px;
+    background: var(--accent);
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.welcome-preview {
+    display: block;
+    margin-top: 6px;
+    color: var(--brand);
+    font-size: 13px;
+}
+
+.vehicle-bottom .round-button {
+    flex-shrink: 0;
+    margin-left: 12px;
+}
+
+.account-link {
+    font-weight: bold;
+    text-decoration: underline;
+}
+
+.account-panel {
+    max-width: 480px;
+    margin-inline: auto;
+    text-align: left;
+}
+
+.account-switch a, .welcome-offer a {
+    font-weight: bold;
+    text-decoration: underline;
+}
+
+.dropdown-menu .account-signout {
+    width: 100%;
+    padding: 12px 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+}

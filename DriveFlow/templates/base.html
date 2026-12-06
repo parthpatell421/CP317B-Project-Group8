@@ -47,6 +47,10 @@
                 Vehicles
             </a>
 
+            {% if not g.customer %}
+                <a class="account-link" href="{{ url_for('signup') }}">Sign up</a>
+            {% endif %}
+
             <button
                 type="button"
                 id="menu-button"
@@ -70,6 +74,15 @@
     <a href="{{ url_for('cars') }}">
         Browse Cars
     </a>
+
+    {% if g.customer %}
+        <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="account-signout" type="submit">Sign out</button>
+        </form>
+    {% else %}
+        <a href="{{ url_for('login') }}">Sign in</a>
+    {% endif %}
 
     <a href="{{ url_for('admin') }}">
         Admin Demo
