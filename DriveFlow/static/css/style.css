@@ -673,3 +673,25 @@ button {
 .account-card a:not(.primary-button) { text-decoration: underline; }
 .nav-logout { border: 0; background: transparent; padding: 12px; width: 100%; text-align: left; }
 .nav-logout:hover { background: var(--background); }
+
+/* SmartMatch */
+.match-hero { background: var(--brand); color: white; padding: clamp(24px, 5vw, 52px); border-radius: 14px; }
+.match-hero h1 { font-size: clamp(32px, 5vw, 54px); margin: 12px 0; }
+.match-hero .eyebrow { color: var(--accent); }
+.match-hero p { max-width: 620px; line-height: 1.6; }
+.match-form, .match-summary, .match-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-top: 20px; }
+.match-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; align-items: end; }
+.match-form label { display: grid; gap: 8px; font-size: 14px; font-weight: bold; }
+.match-form input, .match-form select { width: 100%; min-width: 0; padding: 12px; border: 1px solid #bbb; border-radius: 6px; background: white; font: inherit; }
+.match-form button { border: 0; }
+.match-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.match-card:first-child { border-color: var(--brand); }
+.match-card h2 { font-size: 23px; margin: 8px 0; }
+.match-score { color: var(--brand); margin-top: 18px; }
+.match-score strong { font-size: 30px; }
+.match-card meter { width: 100%; height: 14px; }
+.match-card dl { display: grid; grid-template-columns: 1fr auto; gap: 12px 8px; margin: 20px 0; }
+.match-card dt { color: var(--muted); font-size: 13px; }
+.match-card dd { margin: 0; font-weight: bold; text-align: right; }
+.match-card > p { font-size: 14px; line-height: 1.5; }
+.match-summary p { line-height: 1.5; }
