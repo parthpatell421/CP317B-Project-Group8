@@ -15,7 +15,13 @@ DriveFlow | Demo Payment Result
             SIMULATED PAYMENT — NO MONEY TRANSFERRED
         </p>
 
-        {% if reservation.status == "Confirmed" %}
+        {% if reservation.status == "Cancelled" %}
+
+            <h1>Reservation Cancelled</h1>
+
+            <p>This reservation is no longer active.</p>
+
+        {% elif reservation.status == "Confirmed" %}
 
             <div class="confirmation-icon">✓</div>
 

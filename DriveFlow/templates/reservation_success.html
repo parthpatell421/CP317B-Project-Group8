@@ -17,13 +17,23 @@ DriveFlow | Reservation
             RESERVATION RECEIVED
         </p>
 
-        <h1>Your reservation is pending!</h1>
+        {% if reservation.status == "Cancelled" %}
 
-        <p>
-            Your rental request has been saved.
-            Payment and final confirmation
-            are not yet available.
-        </p>
+            <h1>Reservation Cancelled</h1>
+
+            <p>This reservation is no longer active.</p>
+
+        {% elif reservation.status == "Confirmed" %}
+
+            <h1>Reservation Confirmed</h1>
+
+        {% else %}
+
+            <h1>Your reservation is pending!</h1>
+
+            <p>Your rental request has been saved.</p>
+
+        {% endif %}
 
         <div class="confirmation-details">
 
@@ -75,17 +85,45 @@ DriveFlow | Reservation
     <h2>Rental Payment Summary</h2>
 
     <div class="payment-row">
-        <span>Rental Amount</span>
+
+        <span>Original Rental Amount</span>
+
         <strong>
-            {{ reservation.total_cents | cad }}
+            {{ reservation.subtotal_cents | cad }}
         </strong>
+
     </div>
 
+    {% if reservation.discount_percent > 0 %}
+
+        <div class="payment-row">
+
+            <span>
+                {{ reservation.membership_tier }}
+                Member Discount
+                ({{ reservation.discount_percent }}%)
+            </span>
+
+            <strong class="discount-amount">
+
+                -{{ reservation.discount_cents | cad }}
+
+            </strong>
+
+        </div>
+
+    {% endif %}
+
     <div class="payment-row payment-total">
+
         <span>Total (CAD)</span>
+
         <strong>
+
             {{ reservation.total_cents | cad }}
+
         </strong>
+
     </div>
 
     <p class="form-note">

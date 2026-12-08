@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Cancel Reservation
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <div class="cancellation-icon">
+            !
+        </div>
+
+        <p class="eyebrow">
+            DRIVEFLOW RENTAL MANAGEMENT
+        </p>
+
+        <h1>Cancel Reservation</h1>
+
+        <p>
+            Are you sure you want to cancel
+            this reservation?
+        </p>
+
+        <div class="confirmation-details">
+
+            <h2>Reservation Details</h2>
+
+            <div class="payment-row">
+
+                <span>Booking Number</span>
+                <strong>#{{ booking.id }}</strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Vehicle</span>
+
+                <strong>
+                    {{ booking.make }}
+                    {{ booking.model }}
+                </strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Pickup</span>
+
+                <strong>
+                    {{ booking.pickup_date }}
+                    at 9:00 AM ET
+                </strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Booking Membership</span>
+
+                <strong>
+                    {{ cancellation.membership_tier }}
+                </strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Hours Until Pickup</span>
+
+                <strong>
+                    {{ "%.1f"|format(
+                        cancellation.hours_remaining
+                    ) }} hours
+                </strong>
+
+            </div>
+
+        </div>
+
+        {% if cancellation.cancellation_fee_cents == 0 %}
+
+            <p class="payment-success">
+
+                This reservation qualifies
+                for free cancellation.
+
+            </p>
+
+        {% else %}
+
+            <p class="form-error">
+
+                A cancellation fee applies
+                to this reservation.
+
+            </p>
+
+        {% endif %}
+
+        <div class="payment-summary">
+
+            <h2>Refund Summary</h2>
+
+            <div class="payment-row">
+
+                <span>Amount Paid</span>
+
+                <strong>
+                    {{ cancellation.amount_paid_cents | cad }}
+                </strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Cancellation Fee</span>
+
+                <strong class="cancellation-fee">
+
+                    -{{ cancellation.cancellation_fee_cents | cad }}
+
+                </strong>
+
+            </div>
+
+            <div class="payment-row payment-total">
+
+                <span>Total Refund</span>
+
+                <strong class="discount-amount">
+
+                    {{ cancellation.refund_cents | cad }}
+
+                </strong>
+
+            </div>
+
+        </div>
+
+        <p class="form-note">
+
+            This cancellation is permanent.
+            All refunds are simulated and
+            no real money will be transferred.
+
+        </p>
+
+        <form action="{{ url_for(
+            'cancel_booking',
+            reservation_id=booking.id
+        ) }}" method="POST">
+
+            <input type="hidden"
+                   name="cancellation_token"
+                   value="{{ cancellation_token }}">
+
+            <button type="submit"
+                    class="confirm-cancellation-button">
+
+                Confirm Cancellation
+
+            </button>
+
+        </form>
+
+        <a href="{{ url_for('account') }}"
+           class="secondary-button keep-booking-button">
+
+            Keep My Reservation
+
+        </a>
+
+    </section>
+
+</main>
+
+{% endblock %}

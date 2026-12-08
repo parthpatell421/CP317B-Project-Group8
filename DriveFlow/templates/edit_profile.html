@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Edit Profile
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="auth-card">
+
+        <p class="eyebrow">
+            DRIVEFLOW ACCOUNT
+        </p>
+
+        <h1>Edit Profile</h1>
+
+        <p class="form-note">
+            Update your personal information below.
+        </p>
+
+        {% if error %}
+
+            <p class="form-error" role="alert">
+                {{ error }}
+            </p>
+
+        {% endif %}
+
+        <form action="{{ url_for('edit_profile') }}"
+              method="POST"
+              class="reservation-form">
+
+            <label for="full_name">
+                Full Name
+            </label>
+
+            <input type="text"
+                   id="full_name"
+                   name="full_name"
+                   value="{{ request.form.get('full_name', customer.full_name) }}"
+                   maxlength="100"
+                   required>
+
+            <label for="email">
+                Email Address
+            </label>
+
+            <input type="email"
+                   id="email"
+                   name="email"
+                   value="{{ request.form.get('email', customer.email) }}"
+                   maxlength="254"
+                   required>
+
+
+            <label for="phone_number">Phone Number</label>
+
+            <div class="phone-input">
+
+                <span class="country-code">CA +1</span>
+
+                <input type="tel"
+                       id="phone_number"
+                       name="phone_number"
+                       placeholder="(519) 555-0123"
+                       maxlength="14"
+                       autocomplete="tel-national"
+                       inputmode="numeric"
+                       value="{{ request.form.get('phone_number', customer.phone_number) }}"
+                       required>
+
+            </div>
+
+
+            <label for="current_password">
+                Current Password
+            </label>
+
+            <input type="password"
+                   id="current_password"
+                   name="current_password"
+                   autocomplete="current-password"
+                   required>
+
+            <p class="form-note">
+                Enter your current password to confirm
+                these changes.
+            </p>
+
+            <button type="submit"
+                    class="primary-button">
+
+                Save Changes
+
+            </button>
+
+            <a href="{{ url_for('account') }}"
+               class="secondary-button">
+
+                Cancel
+
+            </a>
+
+        </form>
+
+    </section>
+
+</main>
+
+{% endblock %}

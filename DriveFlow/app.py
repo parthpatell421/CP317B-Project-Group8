@@ -1,4 +1,5 @@
-
+import os
+import secrets
 from datetime import date
 from decimal import (
     Decimal,
@@ -11,9 +12,10 @@ from flask import (
     request,
     redirect,
     url_for,
-    abort
+    abort,
+    session,
+    flash
 )
-
 
 from database import (
     initialize_database,
@@ -28,10 +30,29 @@ from database import (
     update_car_availability,
     simulate_payment,
     get_latest_simulated_payment,
-    get_reservation_by_token
+    get_reservation_by_token,
+    create_customer,
+    authenticate_customer,
+    get_customer,
+    get_customer_reservations,
+    update_customer,
+    MEMBERSHIP_PLANS,
+    get_active_membership,
+    simulate_membership_payment,
+    get_membership_payment,
+    cancel_membership,
+    get_customer_savings,
+    get_customer_booking,
+    calculate_cancellation,
+    cancel_reservation,
+    CANCELLATION_FEE_CENTS,
 )
 
 app = Flask(__name__)
+
+app.secret_key = os.environ.get(
+    "SECRET_KEY", "driveflow-local-demo-key"
+)
 
 initialize_database()
 
@@ -102,6 +123,21 @@ def reserve_car(car_id):
         "customer_email", ""
     ).strip()
 
+
+    customer_id = session.get("customer_id")
+
+    if customer_id:
+
+        customer = get_customer(customer_id)
+
+        if customer is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        name = customer["full_name"]
+        email = customer["email"]
+
+
     pickup = request.form.get(
         "pickup_date", ""
     )
@@ -116,7 +152,8 @@ def reserve_car(car_id):
             name,
             email,
             pickup,
-            return_date
+            return_date,
+            customer_id=customer_id
         )
 
     except ValueError as error:
@@ -126,6 +163,9 @@ def reserve_car(car_id):
             reviews=get_car_reviews(car_id),
             error=str(error)
         ), 400
+
+    if session.get("cart_car_id") == car_id:
+        session.pop("cart_car_id", None)
 
     return redirect(
         url_for(
@@ -362,6 +402,534 @@ def demo_payment_result(token):
     )
 
 
+# Cart
+
+
+@app.context_processor
+def inject_cart():
+    car_id = session.get("cart_car_id")
+
+    cart_car = None
+
+    if car_id:
+        cart_car = get_car(car_id)
+
+    return {
+        "cart_car": cart_car,
+        "cart_count": 1 if cart_car else 0
+    }
+
+
+@app.route("/cart/add/<int:car_id>", methods=["POST"])
+def add_to_cart(car_id):
+
+    car = get_car(car_id)
+
+    if car is None:
+        abort(404)
+
+    if not car["available"]:
+        abort(400, "This vehicle is unavailable.")
+
+    session["cart_car_id"] = car_id
+
+    return redirect(
+        url_for("car_details", car_id=car_id)
+    )
+
+
+@app.route("/cart/remove", methods=["POST"])
+def remove_from_cart():
+
+    session.pop("cart_car_id", None)
+
+    return redirect(url_for("cars"))
+
+
+
+
+# CUSTOMER ACCOUNT
+
+@app.context_processor
+def inject_customer():
+
+    customer_id = session.get("customer_id")
+
+    customer = None
+
+    if customer_id:
+        customer = get_customer(customer_id)
+
+    active_membership = get_active_membership(
+        customer
+    )
+
+    return {
+        "current_customer": customer,
+        "active_membership": active_membership,
+        "membership_plans": MEMBERSHIP_PLANS,
+        "membership_discount": MEMBERSHIP_PLANS[
+            active_membership
+        ]["discount"]
+    }
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+
+    if session.get("customer_id"):
+        return redirect(url_for("account"))
+
+    if request.method == "POST":
+
+        full_name = request.form.get("full_name", "")
+        email = request.form.get("email", "")
+        phone_number = request.form.get("phone_number", "")
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if password != confirm_password:
+            return render_template(
+                "register.html",
+                error="Passwords do not match."
+            ), 400
+
+        try:
+            customer_id = create_customer(
+                full_name,
+                email,
+                phone_number,
+                password
+            )
+
+        except ValueError as error:
+            return render_template(
+                "register.html",
+                error=str(error)
+            ), 400
+
+        session["customer_id"] = customer_id
+
+        return redirect(url_for("account"))
+
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+
+    if session.get("customer_id"):
+        return redirect(url_for("account"))
+
+    if request.method == "POST":
+
+        email = request.form.get("email", "")
+        password = request.form.get("password", "")
+
+        customer = authenticate_customer(
+            email,
+            password
+        )
+
+        if customer is None:
+            return render_template(
+                "login.html",
+                error="Invalid email or password."
+            ), 401
+
+        session["customer_id"] = customer["id"]
+
+        return redirect(url_for("account"))
+
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+
+    session.clear()
+
+    return redirect(url_for("home"))
+
+
+@app.route("/account")
+def account():
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    reservations = get_customer_reservations(
+        customer_id
+    )
+    
+    savings = get_customer_savings(customer_id)
+    
+    cancellable_ids = []
+
+    cancellation_details = {}
+
+    for booking in reservations:
+
+        try:
+
+            details = calculate_cancellation(booking)
+
+            cancellable_ids.append(booking["id"])
+
+            cancellation_details[booking["id"]] = details
+
+        except ValueError:
+
+            pass
+
+    return render_template(
+        "account.html",
+        customer=customer,
+        reservations=reservations,
+        savings=savings,
+        today=date.today().isoformat(),
+        current_month=date.today().strftime("%B %Y"),
+        current_year=date.today().year,
+        cancellable_ids=cancellable_ids,
+        cancellation_details=cancellation_details,
+    )
+
+
+
+# EDIT CUSTOMER 
+
+@app.route("/account/edit", methods=["GET", "POST"])
+def edit_profile():
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+
+        full_name = request.form.get("full_name", "")
+        email = request.form.get("email", "")
+        phone_number = request.form.get("phone_number", "")
+
+        current_password = request.form.get(
+            "current_password", ""
+        )
+
+        # Verify current password
+        verified_customer = authenticate_customer(
+            customer["email"],
+            current_password
+        )
+
+        if verified_customer is None:
+            return render_template(
+                "edit_profile.html",
+                customer=customer,
+                error="Incorrect current password."
+            ), 400
+
+        try:
+
+            update_customer(
+                customer_id,
+                full_name,
+                email,
+                phone_number
+            )
+
+        except ValueError as error:
+
+            return render_template(
+                "edit_profile.html",
+                customer=customer,
+                error=str(error)
+            ), 400
+
+        flash("Your account information has been updated.")
+
+        return redirect(url_for("account"))
+
+    return render_template(
+        "edit_profile.html",
+        customer=customer
+    )
+
+
+
+# ----------------------------------
+# LOYALTY MEMBERSHIP ROUTES
+# ----------------------------------
+
+@app.route("/loyalty")
+def loyalty():
+
+    return render_template("loyalty.html")
+
+
+# ----------------------------------
+# MEMBERSHIP CHECKOUT
+# ----------------------------------
+
+@app.route("/membership-checkout/<tier>")
+def membership_checkout(tier):
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    if tier not in ("Silver", "Gold", "Platinum"):
+        abort(400, "Invalid membership plan.")
+
+    current_tier = get_active_membership(customer)
+
+    if current_tier == tier:
+        return redirect(url_for("loyalty"))
+
+    payment_token = secrets.token_urlsafe(24)
+
+    session["membership_checkout"] = {
+        "tier": tier,
+        "token": payment_token
+    }
+
+    return render_template(
+        "membership_checkout.html",
+        tier=tier,
+        plan=MEMBERSHIP_PLANS[tier],
+        current_tier=current_tier,
+        payment_token=payment_token
+    )
+
+
+# ----------------------------------
+# PROCESS MEMBERSHIP PAYMENT
+# ----------------------------------
+
+@app.route(
+    "/membership-checkout/<tier>/submit",
+    methods=["POST"]
+)
+def submit_membership_payment(tier):
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    checkout = session.get("membership_checkout", {})
+
+    payment_token = request.form.get(
+        "payment_token", ""
+    )
+
+    if (
+        not payment_token
+        or checkout.get("tier") != tier
+        or checkout.get("token") != payment_token
+    ):
+        abort(400, "Invalid or expired checkout.")
+
+    outcome = request.form.get("outcome", "")
+
+    try:
+
+        payment_id = simulate_membership_payment(
+            customer_id,
+            tier,
+            outcome,
+            payment_token
+        )
+
+    except ValueError as error:
+        return str(error), 400
+
+    session.pop("membership_checkout", None)
+
+    return redirect(
+        url_for(
+            "membership_payment_result",
+            payment_id=payment_id
+        )
+    )
+
+
+# ----------------------------------
+# MEMBERSHIP PAYMENT RESULT
+# ----------------------------------
+
+@app.route("/membership-payment-result/<int:payment_id>")
+def membership_payment_result(payment_id):
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    payment = get_membership_payment(
+        payment_id,
+        customer_id
+    )
+
+    if payment is None:
+        abort(404)
+
+    return render_template(
+        "membership_payment_result.html",
+        payment=payment
+    )
+
+
+# ----------------------------------
+# CANCEL MEMBERSHIP
+# ----------------------------------
+
+@app.route("/membership/cancel", methods=["POST"])
+def cancel_customer_membership():
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+        return redirect(url_for("login"))
+
+    customer = get_customer(customer_id)
+
+    if customer is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    cancel_membership(customer_id)
+
+    session.pop("membership_checkout", None)
+
+    flash("Your membership has been cancelled.")
+
+    return redirect(url_for("account"))
+
+
+
+# ----------------------------------
+# CANCEL RESERVATION
+# ----------------------------------
+
+@app.route(
+    "/reservation/cancel/<int:reservation_id>",
+    methods=["GET", "POST"]
+)
+def cancel_booking(reservation_id):
+
+    customer_id = session.get("customer_id")
+
+    if not customer_id:
+
+        return redirect(url_for("login"))
+
+    booking = get_customer_booking(
+        reservation_id,
+        customer_id
+    )
+
+    if booking is None:
+
+        abort(404)
+
+    if request.method == "POST":
+
+        quote = session.get(
+            "cancellation_quote", {}
+        )
+
+        token = request.form.get(
+            "cancellation_token", ""
+        )
+
+        if (
+            not token
+            or quote.get("token") != token
+            or quote.get("reservation_id") != reservation_id
+            or quote.get("customer_id") != customer_id
+        ):
+
+            abort(400, "Invalid cancellation request.")
+
+        try:
+
+            result = cancel_reservation(
+                reservation_id,
+                customer_id,
+                quote["fee"],
+                quote["refund"]
+            )
+
+        except ValueError as error:
+
+            flash(str(error))
+
+            return redirect(url_for("account"))
+
+        session.pop("cancellation_quote", None)
+
+        refund = format_cad(
+            result["refund_cents"]
+        )
+
+        flash(
+            f"Reservation #{reservation_id} cancelled. "
+            f"Simulated refund: {refund}."
+        )
+
+        return redirect(url_for("account"))
+
+    try:
+
+        cancellation = calculate_cancellation(
+            booking
+        )
+
+    except ValueError as error:
+
+        flash(str(error))
+
+        return redirect(url_for("account"))
+
+    token = secrets.token_urlsafe(24)
+
+    session["cancellation_quote"] = {
+        "token": token,
+        "customer_id": customer_id,
+        "reservation_id": reservation_id,
+        "fee": cancellation["cancellation_fee_cents"],
+        "refund": cancellation["refund_cents"]
+    }
+
+    return render_template(
+        "cancel_reservation.html",
+        booking=booking,
+        cancellation=cancellation,
+        cancellation_token=token
+    )
 
 
 if __name__ == "__main__":

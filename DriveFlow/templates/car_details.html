@@ -62,18 +62,85 @@ DriveFlow | Vehicle Details
 
             <div class="vehicle-price">
 
-                <strong>
-                    {{ car.daily_price_cents | cad }}
-                </strong>
+                {% if membership_discount > 0 %}
 
-                <span>per day</span>
+                    {% set discounted_price =
+                        car.daily_price_cents -
+                        ((car.daily_price_cents *
+                        membership_discount + 50) // 100)
+                    %}
+
+                    <p class="original-price">
+
+                        {{ car.daily_price_cents | cad }}
+
+                    </p>
+
+                    <strong>
+                        {{ discounted_price | cad }}
+                    </strong>
+
+                    <span>per day</span>
+
+                    <p class="membership-saving">
+
+                        {{ active_membership }} Member
+                        · {{ membership_discount }}% OFF
+
+                    </p>
+
+                {% else %}
+
+                    <strong>
+                        {{ car.daily_price_cents | cad }}
+                    </strong>
+
+                    <span>per day</span>
+
+                {% endif %}
 
             </div>
 
+
+            <!--Cart-->
+
+            {% if car.available %}
+
+                <form action="{{ url_for(
+                    'add_to_cart',
+                    car_id=car.id
+                ) }}" method="POST">
+
+                    <button type="submit"
+                            class="add-to-cart-button">
+
+                        {% if cart_car and cart_car.id == car.id %}
+
+                            ✓ Vehicle Selected
+
+                        {% elif cart_car %}
+
+                            Switch to This Vehicle
+
+                        {% else %}
+
+                            Select Vehicle
+
+                        {% endif %}
+
+                    </button>
+
+                </form>
+
+                <p class="form-note">
+                    Only one vehicle can be selected at a time.
+                </p>
+
+            {% endif %}
             
 <!-- RESERVATION FORM -->
 
-<section class="reservation-section">
+<section class="reservation-section" id="reservation">
 
     <h2>Reserve This Vehicle</h2>
 
@@ -108,6 +175,8 @@ DriveFlow | Vehicle Details
                 id="customer_name"
                 name="customer_name"
                 maxlength="100"
+                value="{{ current_customer.full_name if current_customer else '' }}"
+                {% if current_customer %}readonly{% endif %}
                 required
             >
 
@@ -120,6 +189,8 @@ DriveFlow | Vehicle Details
                 id="customer_email"
                 name="customer_email"
                 maxlength="254"
+                value="{{ current_customer.email if current_customer else '' }}"
+                {% if current_customer %}readonly{% endif %}
                 required
             >
 
@@ -133,6 +204,16 @@ DriveFlow | Vehicle Details
                 name="pickup_date"
                 required
             >
+            
+            <p class="form-note">
+
+                Scheduled pickup time: 9:00 AM Eastern Time.
+
+                Cancellation deadlines are calculated
+                using this pickup time.
+
+            </p>
+
 
             <label for="return_date">
                 Return Date

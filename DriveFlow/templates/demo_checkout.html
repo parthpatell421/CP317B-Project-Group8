@@ -50,6 +50,35 @@ DriveFlow | Demo Checkout
                     {{ reservation.return_date }}
                 </strong>
             </div>
+            <div class="payment-row">
+
+                <span>Original Rental Cost</span>
+
+                <strong>
+                    {{ reservation.subtotal_cents | cad }}
+                </strong>
+
+            </div>
+
+            {% if reservation.discount_percent > 0 %}
+
+                <div class="payment-row">
+
+                    <span>
+                        {{ reservation.membership_tier }}
+                        Discount
+                        ({{ reservation.discount_percent }}%)
+                    </span>
+
+                    <strong class="discount-amount">
+
+                        -{{ reservation.discount_cents | cad }}
+
+                    </strong>
+
+                </div>
+
+            {% endif %}
 
             <div class="payment-row payment-total">
                 <span>Total Rental Cost</span>

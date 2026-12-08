@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | My Account
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    {% with messages = get_flashed_messages() %}
+
+        {% for message in messages %}
+
+            <div class="profile-success" role="status">
+
+                ✓ {{ message }}
+
+            </div>
+
+        {% endfor %}
+
+    {% endwith %}
+
+    <section class="section-heading">
+
+        <p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p>
+
+        <h1>Welcome back, {{ customer.full_name }}.</h1>
+
+        <p>Manage your account and rental history.</p>
+
+    </section>
+
+    <section class="account-panel">
+
+        <div class="account-heading">
+
+            <h2>Account Information</h2>
+
+            <a href="{{ url_for('edit_profile') }}"
+            class="small-button edit-profile-button">
+
+                ✎ Edit Profile
+
+            </a>
+
+        </div>
+
+        <p>
+            <strong>Name:</strong>
+            {{ customer.full_name }}
+        </p>
+
+        <p>
+            <strong>Email:</strong>
+            {{ customer.email }}
+        </p>
+
+        <p>
+            <strong>Phone Number:</strong>
+            {% if customer.phone_number.startswith('+1')
+                and customer.phone_number | length == 12 %}
+
+                +1 ({{ customer.phone_number[2:5] }})
+                {{ customer.phone_number[5:8] }}-{{ customer.phone_number[8:] }}
+
+            {% else %}
+
+                {{ customer.phone_number }}
+
+            {% endif %}
+        </p>        
+
+        <p>
+            <strong>Member Since:</strong>
+            {{ customer.created_at[:10] }}
+        </p>
+
+    </section>
+
+    <!-- CUSTOMER LOYALTY SAVINGS -->
+
+    <section class="account-panel">
+
+        <div class="account-heading">
+
+            <h2>My Savings</h2>
+
+        </div>
+
+        <p class="form-note">
+            See how much you have saved with
+            DriveFlow Loyalty.
+        </p>
+
+        <div class="savings-grid">
+
+            <!-- MONTHLY SAVINGS -->
+
+            <article class="savings-card">
+
+                <p class="savings-label">
+                    This Month
+                </p>
+
+                <strong class="savings-amount">
+
+                    {{ savings.monthly_savings | cad }}
+
+                </strong>
+
+                <p class="savings-period">
+                    {{ current_month }}
+                </p>
+
+            </article>
+
+            <!-- YEARLY SAVINGS -->
+
+            <article class="savings-card">
+
+                <p class="savings-label">
+                    This Year
+                </p>
+
+                <strong class="savings-amount">
+
+                    {{ savings.yearly_savings | cad }}
+
+                </strong>
+
+                <p class="savings-period">
+                    {{ current_year }}
+                </p>
+
+            </article>
+
+            <!-- LIFETIME SAVINGS -->
+
+            <article class="savings-card lifetime-savings">
+
+                <p class="savings-label">
+                    All Time
+                </p>
+
+                <strong class="savings-amount">
+
+                    {{ savings.lifetime_savings | cad }}
+
+                </strong>
+
+                <p class="savings-period">
+                    Lifetime rental savings
+                </p>
+
+            </article>
+
+        </div>
+
+        <p class="form-note">
+            Savings are calculated from successfully
+            paid rentals and exclude membership fees.
+        </p>
+
+    </section>
+
+
+    <section class="account-panel">
+
+        <h2>My Rentals ({{ reservations | length }})</h2>
+
+        {% for booking in reservations %}
+
+            <article class="rental-card">
+
+                <div class="rental-icon">
+                    🚘
+                </div>
+
+                <div class="rental-information">
+
+                    <p class="eyebrow">
+                        BOOKING #{{ booking.id }}
+                    </p>
+
+                    <h3>
+                        {{ booking.make }}
+                        {{ booking.model }}
+                    </h3>
+
+                    <p>
+                        Pickup: {{ booking.pickup_date }}
+                    </p>
+
+                    <p>
+                        Return: {{ booking.return_date }}
+                    </p>
+
+                    <strong>
+                        {{ booking.total_cents | cad }}
+                    </strong>
+
+                    {% if booking.discount_cents > 0
+                        and booking.status != "Cancelled" %}
+
+                        <p class="rental-savings">
+
+                            {% if booking.status == "Confirmed" %}
+                                You saved
+                            {% else %}
+                                Potential savings:
+                            {% endif %}
+
+                            {{ booking.discount_cents | cad }}
+
+                            with {{ booking.membership_tier }}
+
+                            ({{ booking.discount_percent }}% OFF)
+
+                        </p>
+
+                    {% endif %}
+
+                    <p>
+                        Payment status: {{ booking.status }}
+                    </p>
+
+                    {% if booking.status == "Pending" %}
+
+                        <a href="{{ url_for(
+                            'demo_checkout',
+                            token=booking.access_token
+                        ) }}" class="primary-button">
+
+                            Continue Checkout
+
+                        </a>
+
+                    {% elif booking.status == "Confirmed" %}
+
+                        {% if booking.return_date <= today %}
+
+                            <span class="rental-status">
+                                Past Rental
+                            </span>
+
+                        {% elif booking.pickup_date > today %}
+
+                            <span class="rental-status">
+                                Upcoming Rental
+                            </span>
+
+                        {% else %}
+
+                            <span class="rental-status">
+                                Current Rental
+                            </span>
+
+                        {% endif %}
+
+                    {% endif %}
+
+
+                    {% if booking.status == "Cancelled" %}
+
+                        <span class="cancelled-status">
+
+                            Cancelled
+
+                        </span>
+
+                    {% elif booking.id in cancellable_ids %}
+
+                    {% set cancellation = cancellation_details[booking.id] %}
+
+                    <div class="cancellation-countdown"
+                        data-deadline="{{ cancellation.cancellation_deadline or 0 }}"
+                        data-pickup="{{ cancellation.pickup_timestamp }}"
+                        data-status="{{ booking.status }}"
+                        data-fee="{{ cancellation.amount_paid_cents | cad if cancellation.amount_paid_cents < 5000 else 5000 | cad }}">
+
+ 
+                        <div class="countdown-membership
+                                    {{ cancellation.membership_tier | lower }}">
+
+                            <strong>
+                                ◆ {{ cancellation.membership_tier }} Membership
+                            </strong>
+
+                            {% if cancellation.required_hours is not none %}
+
+                                <span>
+                                    {{ cancellation.required_hours }}-hour policy
+                                </span>
+
+                            {% else %}
+
+                                <span>Standard cancellation policy</span>
+
+                            {% endif %}
+
+                        </div>
+                        <p class="countdown-heading">
+
+                            Calculating cancellation time...
+
+                        </p>
+
+                        <div class="countdown-grid" hidden>
+
+                            <div class="countdown-unit">
+                                <strong class="countdown-days">00</strong>
+                                <span>Days</span>
+                            </div>
+
+                            <div class="countdown-unit">
+                                <strong class="countdown-hours">00</strong>
+                                <span>Hours</span>
+                            </div>
+
+                            <div class="countdown-unit">
+                                <strong class="countdown-minutes">00</strong>
+                                <span>Minutes</span>
+                            </div>
+
+                            <div class="countdown-unit">
+                                <strong class="countdown-seconds">00</strong>
+                                <span>Seconds</span>
+                            </div>
+
+                        </div>
+
+                        <p class="countdown-message"></p>
+
+                    </div>
+
+                        <div class="rental-cancellation">
+
+                            <a href="{{ url_for(
+                                'cancel_booking',
+                                reservation_id=booking.id
+                            ) }}" class="cancel-reservation-button">
+
+                                Cancel Reservation
+
+                            </a>
+
+                        </div>
+
+                    {% endif %}
+
+                </div>
+
+            </article>
+
+        {% else %}
+
+            <p>You have not made any reservations yet.</p>
+
+            <a href="{{ url_for('cars') }}"
+               class="primary-button">
+
+                Explore Vehicles
+
+            </a>
+
+        {% endfor %}
+
+    </section>
+
+    <form action="{{ url_for('logout') }}"
+          method="POST">
+
+        <button type="submit"
+                class="small-button">
+
+            Sign Out
+
+        </button>
+
+    </form>
+
+</main>
+
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Membership Checkout
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <p class="eyebrow">
+            DRIVEFLOW MEMBERSHIP CHECKOUT
+        </p>
+
+        <h1>Complete Your Membership</h1>
+
+        <p class="demo-notice">
+            DEMONSTRATION ONLY —
+            NO REAL PAYMENT WILL BE PROCESSED
+        </p>
+
+        <div class="confirmation-details">
+
+            <h2>Membership Summary</h2>
+
+            <div class="payment-row">
+
+                <span>Current Membership</span>
+                <strong>{{ current_tier }}</strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>New Membership</span>
+                <strong>{{ tier }}</strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Rental Discount</span>
+                <strong>{{ plan.discount }}%</strong>
+
+            </div>
+
+            <div class="payment-row">
+
+                <span>Membership Duration</span>
+                <strong>30 Days</strong>
+
+            </div>
+
+            <div class="payment-row payment-total">
+
+                <span>Total Payment</span>
+
+                <strong>
+                    {{ plan.price_cents | cad }}
+                </strong>
+
+            </div>
+
+        </div>
+
+        {% if current_tier != "Standard" %}
+
+            <p class="form-note">
+
+                Your new membership will replace your
+                existing membership after successful
+                payment. A new 30-day period will begin.
+                No refunds or credits will be applied.
+
+            </p>
+
+        {% endif %}
+
+        <div class="demo-payment-method">
+
+            <h2>Payment Method</h2>
+
+            <p>Demo Visa •••• 4242</p>
+
+            <p class="form-note">
+                This is a fictional payment method.
+                No banking information is collected.
+            </p>
+
+        </div>
+
+        <h2>Choose a Test Outcome</h2>
+
+        <form action="{{ url_for(
+            'submit_membership_payment',
+            tier=tier
+        ) }}" method="POST"
+            class="membership-payment-actions">
+
+            <input type="hidden"
+                   name="payment_token"
+                   value="{{ payment_token }}">
+
+            <button type="submit"
+                    name="outcome"
+                    value="Success"
+                    class="primary-button payment-button">
+
+                Simulate Successful Payment
+
+            </button>
+
+            <button type="submit"
+                    name="outcome"
+                    value="Failed"
+                    class="demo-fail-button">
+
+                Simulate Failed Payment
+
+            </button>
+
+        </form>
+
+        <p>
+
+            <a href="{{ url_for('loyalty') }}"
+               class="secondary-button">
+
+                Cancel and Return
+
+            </a>
+
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Loyalty Membership
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="loyalty-heading">
+
+        <p class="eyebrow">DRIVEFLOW LOYALTY</p>
+
+        <h1>Drive more. Spend less.</h1>
+
+        <p>
+            Unlock exclusive rental savings
+            with a DriveFlow membership.
+        </p>
+
+        {% if current_customer %}
+
+            <p>
+                Current Membership:
+                <strong>{{ active_membership }}</strong>
+            </p>
+
+        {% endif %}
+
+    </section>
+
+    {% if error %}
+
+        <p class="form-error">{{ error }}</p>
+
+    {% endif %}
+
+    <section class="membership-grid">
+
+        {% for tier in ["Silver", "Gold", "Platinum"] %}
+
+            {% set plan = membership_plans[tier] %}
+
+            <article class="membership-card {{ tier | lower }}">
+
+                <div class="membership-symbol">
+                    ◆
+                </div>
+
+                <h2>{{ tier }}</h2>
+
+                <div class="membership-discount">
+
+                    {{ plan.discount }}% OFF
+
+                </div>
+
+                <p>On every vehicle rental</p>
+
+                <div class="membership-price">
+
+                    <strong>
+                        {{ plan.price_cents | cad }}
+                    </strong>
+
+                    <span>/ month</span>
+
+                </div>
+
+                <div class="membership-benefits">
+
+                    <p>✓ {{ plan.discount }}% rental discount</p>
+                    <p>✓ All vehicle categories</p>
+                    <p>✓ Automatic savings at checkout</p>
+                    <p>
+
+                        ✓ Free cancellation up to
+
+                        {{ plan.cancellation_hours }}
+
+                        hours before pickup
+
+                    </p>
+
+                </div>
+
+                {% if active_membership == tier %}
+
+                    <button class="membership-button"
+                            disabled>
+
+                        Current Membership
+
+                    </button>
+
+                {% elif current_customer %}
+
+                    <a href="{{ url_for(
+                        'membership_checkout',
+                        tier=tier
+                    ) }}" class="membership-button">
+
+                        {% if active_membership == "Standard" %}
+
+                            Choose {{ tier }}
+
+                        {% elif plan.discount >
+                                membership_plans[active_membership].discount %}
+
+                            Upgrade to {{ tier }}
+
+                        {% else %}
+
+                            Downgrade to {{ tier }}
+
+                        {% endif %}
+
+                    </a>
+
+                {% else %}
+
+                    <a href="{{ url_for('login') }}"
+                    class="membership-button">
+
+                        Sign In to Join
+
+                    </a>
+
+                {% endif %}
+
+            </article>
+
+        {% endfor %}
+
+    </section>
+
+
+    <p class="loyalty-note">
+
+        Standard customers pay a cancellation fee.
+        Members who cancel after their free cancellation
+        deadline are also subject to the fee.
+
+        Pending unpaid reservations can be
+        cancelled for free.
+
+    </p>
+
+
+    {% if current_customer
+        and active_membership != "Standard" %}
+
+        <div class="membership-cancel-section">
+
+            <p class="form-note">
+                You currently have an active membership.
+            </p>
+
+            <form action="{{ url_for(
+                'cancel_customer_membership'
+            ) }}" method="POST">
+
+                <button type="submit"
+                        class="membership-cancel-button"
+                        onclick="return confirm(
+                            'Cancel your membership immediately? You will lose your current membership discount.'
+                        )">
+
+                    Cancel Membership
+
+                </button>
+
+            </form>
+
+        </div>
+
+    {% endif %}
+
+
+    <p class="loyalty-note">
+
+        Membership purchases are simulated.
+        No real payments or recurring charges
+        will be processed.
+
+    </p>
+
+</main>
+
+{% endblock %}

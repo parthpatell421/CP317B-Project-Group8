@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Create Account
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="auth-card">
+
+        <p class="eyebrow">JOIN DRIVEFLOW</p>
+
+        <h1>Create Your Account</h1>
+
+        <p class="form-note">
+            Your next journey starts here.
+        </p>
+
+        {% if error %}
+            <p class="form-error">{{ error }}</p>
+        {% endif %}
+
+        <form action="{{ url_for('register') }}"
+              method="POST"
+              class="reservation-form">
+
+            <label for="full_name">Full Name</label>
+
+            <input type="text"
+                   id="full_name"
+                   name="full_name"
+                   maxlength="100"
+                   required>
+
+            <label for="email">Email Address</label>
+
+            <input type="email"
+                   id="email"
+                   name="email"
+                   maxlength="254"
+                   required>
+
+
+            <label for="phone_number">Phone Number</label>
+
+            <div class="phone-input">
+
+                <span class="country-code">🇨🇦 +1</span>
+
+                <input type="tel"
+                    id="phone_number"
+                    name="phone_number"
+                    placeholder="(519) 555-0123"
+                    maxlength="14"
+                    autocomplete="tel-national"
+                    inputmode="numeric"
+                    required>
+
+            </div>
+
+            <label for="password">Password</label>
+
+            <input type="password"
+                   id="password"
+                   name="password"
+                   minlength="8"
+                   maxlength="128"
+                   autocomplete="new-password"
+                   required>
+
+            <label for="confirm_password">
+                Confirm Password
+            </label>
+
+            <input type="password"
+                   id="confirm_password"
+                   name="confirm_password"
+                   minlength="8"
+                   maxlength="128"
+                   autocomplete="new-password"
+                   required>
+
+            <button type="submit"
+                    class="primary-button">
+
+                Create Account
+
+            </button>
+
+        </form>
+
+        <p class="auth-switch">
+
+            Already have an account?
+
+            <a href="{{ url_for('login') }}">
+                Sign In
+            </a>
+
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}

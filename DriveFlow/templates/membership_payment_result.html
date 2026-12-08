@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}
+DriveFlow | Membership Payment Result
+{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="confirmation-card">
+
+        <p class="demo-notice">
+            SIMULATED PAYMENT — NO MONEY TRANSFERRED
+        </p>
+
+        {% if payment.outcome == "Success" %}
+
+            <div class="confirmation-icon">
+                ✓
+            </div>
+
+            <h1>Membership Activated!</h1>
+
+            <p class="payment-success">
+
+                Your {{ payment.membership_tier }}
+                membership purchase was successful!
+
+            </p>
+
+        {% else %}
+
+            <div class="payment-failed-icon">
+                ✕
+            </div>
+
+            <h1>Payment Unsuccessful</h1>
+
+            <p class="form-error">
+
+                Your simulated payment failed.
+                Your membership has not been changed
+                by this payment.
+
+            </p>
+
+        {% endif %}
+
+        <div class="confirmation-details">
+
+            <h2>Payment Details</h2>
+
+            <p>
+
+                <strong>Payment Number:</strong>
+                #{{ payment.id }}
+
+            </p>
+
+            <p>
+
+                <strong>Previous Membership:</strong>
+                {{ payment.previous_tier }}
+
+            </p>
+
+            <p>
+
+                <strong>Selected Membership:</strong>
+                {{ payment.membership_tier }}
+
+            </p>
+
+            <p>
+
+                <strong>Amount:</strong>
+                {{ payment.amount_cents | cad }}
+
+            </p>
+
+            <p>
+
+                <strong>Payment Status:</strong>
+                {{ payment.outcome }}
+
+            </p>
+
+        </div>
+
+        {% if payment.outcome == "Success" %}
+
+            <a href="{{ url_for('account') }}"
+               class="primary-button">
+
+                View My Membership
+
+            </a>
+
+        {% else %}
+
+            <a href="{{ url_for(
+                'membership_checkout',
+                tier=payment.membership_tier
+            ) }}" class="primary-button">
+
+                Try Again
+
+            </a>
+
+        {% endif %}
+
+        <p>
+
+            <a href="{{ url_for('loyalty') }}">
+
+                Return to Memberships
+
+            </a>
+
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}
