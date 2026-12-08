@@ -1,0 +1,227 @@
+
+/* =========================================
+   DRIVEFLOW TYPOGRAPHY SYSTEM
+   ========================================= */
+
+/* Locally hosted fonts */
+
+@font-face {
+    font-family: Inter;
+    src: url("../fonts/Inter.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Roboto;
+    src: url("../fonts/Roboto.ttf") format("truetype");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Open Sans";
+    src: url("../fonts/OpenSans.ttf") format("truetype");
+    font-weight: 300 800;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Lato;
+    src: url("../fonts/Lato-Regular.ttf") format("truetype");
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Lato;
+    src: url("../fonts/Lato-Bold.ttf") format("truetype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* =========================================
+   FONT ASSIGNMENTS
+   ========================================= */
+
+:root {
+    --font-heading: Inter, system-ui, sans-serif;
+    --font-body: "Open Sans", system-ui, sans-serif;
+    --font-ui: Roboto, system-ui, sans-serif;
+    --font-brand: Lato, system-ui, sans-serif;
+}
+
+/* Open Sans — general text and descriptions */
+
+body {
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.55;
+    letter-spacing: normal;
+    word-spacing: normal;
+    font-kerning: normal;
+}
+
+strong, b {
+    font-weight: 600;
+}
+
+/* Inter — headings and vehicle names */
+
+h1, h2, h3,
+.hero-copy h1,
+.vehicle-info h3 {
+    font-family: var(--font-heading);
+    font-weight: 550;
+    line-height: 1.22;
+    letter-spacing: normal;
+    word-spacing: normal;
+}
+
+/* Homepage main heading */
+
+.hero-copy h1 {
+    font-size: clamp(2rem, 3.2vw, 2.75rem);
+    line-height: 1.15;
+}
+
+/* Lato — branding and welcoming messages */
+
+.wordmark {
+    font-family: var(--font-brand);
+    font-weight: 700;
+    letter-spacing: normal;
+}
+
+.welcome-heading,
+.hero-copy .hero-kicker,
+.hero-copy .hero-subtitle {
+    font-family: var(--font-brand);
+    font-weight: 400;
+    letter-spacing: normal;
+    word-spacing: normal;
+    text-transform: none;
+}
+
+.hero-copy .hero-kicker {
+    font-size: 1rem;
+    color: #dce5de;
+    margin: 0 0 12px;
+}
+
+.hero-copy .hero-subtitle {
+    font-size: 1.125rem;
+    line-height: 1.45;
+    color: #fff;
+}
+
+/* Roboto — navigation and interface controls */
+
+button, input, select, textarea,
+.button,
+.main-nav a,
+.admin-nav a,
+.field,
+.search-strip label span,
+.text-link,
+.text-button,
+.view-switch a,
+.back-link,
+.explain summary,
+.step-dot,
+.step-current,
+.avatar,
+.recommendation-badge,
+.status,
+.rank-label,
+.rating,
+.metrics,
+.table-wrapper {
+    font-family: var(--font-ui);
+    letter-spacing: normal;
+    word-spacing: normal;
+}
+
+/* Medium-weight interactive elements */
+
+button,
+.button,
+.main-nav a,
+.admin-nav a,
+.field,
+.search-strip label span,
+.text-link,
+.text-button,
+.view-switch a,
+.back-link,
+.explain summary,
+.step-dot,
+.step-current,
+.avatar,
+.recommendation-badge,
+.status,
+.rank-label,
+.metrics span,
+.table-wrapper th,
+.availability {
+    font-weight: 500;
+}
+
+/* Regular-weight inputs */
+
+input:not([type=radio]):not([type=checkbox]):not([type=hidden]),
+select,
+textarea,
+.search-strip input,
+.search-strip select {
+    font-weight: 400;
+}
+
+/* Roboto — prices and numerical data */
+
+.vehicle-price,
+.large-price,
+.price-match,
+.total,
+.breakdown dd,
+.score-header,
+.metrics strong,
+.booking-actions > strong {
+    font-family: var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+}
+
+/* Financial figures */
+
+.vehicle-price strong,
+.large-price,
+.price-match strong,
+.total strong,
+.breakdown dd,
+.score-header strong,
+.metrics strong,
+.booking-actions > strong {
+    font-weight: 500;
+    letter-spacing: normal;
+}
+
+.large-price span,
+.vehicle-price span {
+    font-weight: 400;
+    letter-spacing: normal;
+}
+
+/* Small section labels */
+
+.eyebrow {
+    font-family: var(--font-ui);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+}

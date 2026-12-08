@@ -4,7 +4,7 @@
 {% block content %}
 <main class="container" {% if request.args.get('section') == 'reviews' %}data-scroll-review{% endif %}>
   <a class="back-link" href="{{ back }}">{{ icon('back',18) }} Back to results</a>
-  <div class="page-heading"><h1>Great choice, {{ first_name }}.</h1><p>Let's get you one step closer to the road.</p></div>
+  <div class="page-heading"><h1 class="welcome-heading">Great choice, {{ first_name }}.</h1><p>Let's get you one step closer to the road.</p></div>
   <div class="detail-grid">
     <div class="detail-main">
       <section class="panel detail-card">{{ photo(car,'detail-photo') }}

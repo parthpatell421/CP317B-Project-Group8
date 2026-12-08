@@ -4,7 +4,7 @@
 {% block content %}
 <main class="container admin-layout">
   {{ admin_nav() }}
-  <section class="admin-main"><div class="page-heading"><p class="eyebrow">DRIVEFLOW MANAGEMENT</p><h1>Welcome back, {{ first_name }}.</h1><p>Monitor fleet inventory and reservation activity.</p></div>
+  <section class="admin-main"><div class="page-heading"><p class="eyebrow">DRIVEFLOW MANAGEMENT</p><h1 class="welcome-heading">Welcome back, {{ first_name }}.</h1><p>Monitor fleet inventory and reservation activity.</p></div>
     <div class="metrics"><div class="panel"><span>Total fleet</span><strong>{{ stats.fleet }}</strong></div><div class="panel"><span>Operational vehicles</span><strong>{{ stats.active }}</strong></div><div class="panel"><span>Pending reservations</span><strong>{{ stats.pending }}</strong></div><div class="panel"><span>Confirmed bookings</span><strong>{{ stats.confirmed }}</strong></div><div class="panel"><span>Confirmed booking value</span><strong>{{ stats.booked|cad }}</strong><small>Simulated rental value</small></div></div>
     <section class="panel padded"><div class="section-title"><h2>Fleet inventory</h2><a class="button button-outline" href="{{ url_for('admin_reservations') }}">Reservations {{ icon('arrow') }}</a></div>
     <div class="table-wrapper"><table><thead><tr><th>Vehicle</th><th>Category</th><th>Seats</th><th>Daily rate</th><th>Fleet status</th><th>Actions</th></tr></thead><tbody>

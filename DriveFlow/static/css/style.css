@@ -2298,3 +2298,137 @@ meter::-webkit-meter-optimum-value {
 .match-summary .section-title {
     flex-wrap: wrap;
 }
+
+
+/* =========================================
+   DRIVEFLOW — TYPOGRAPHY SYSTEM
+   ========================================= */
+
+body {
+    font-family: "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.55;
+    letter-spacing: normal;
+    word-spacing: normal;
+    font-kerning: normal;
+}
+
+/* Form controls */
+
+button, input, select, textarea {
+    font-family: inherit;
+    letter-spacing: normal;
+    word-spacing: normal;
+}
+
+input:not([type=radio]):not([type=checkbox]):not([type=hidden]),
+select, textarea {
+    font-weight: 400;
+}
+
+/* Page headings */
+
+h1, h2, h3,
+.hero-copy h1,
+.vehicle-info h3 {
+    font-weight: 500;
+    line-height: 1.22;
+    letter-spacing: normal;
+    word-spacing: normal;
+}
+
+/* Homepage main heading */
+
+.hero-copy h1 {
+    font-size: clamp(2rem, 3vw, 2.9rem);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+/* Homepage introductory text */
+
+.hero-copy .hero-kicker {
+    font-size: 0.9rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    word-spacing: normal;
+    color: #dce5de;
+    margin: 0 0 12px;
+}
+
+/* DriveFlow logo */
+
+.wordmark {
+    font-weight: 700;
+    letter-spacing: normal;
+}
+
+/* Emphasized text */
+
+strong, b,
+.button,
+.text-link,
+.text-button,
+.view-switch a,
+.back-link,
+.explain summary,
+.breakdown dd,
+.total,
+.score-header,
+.step-current,
+.step-dot,
+.avatar,
+.recommendation-badge,
+.status,
+.table-wrapper th {
+    font-weight: 600;
+}
+
+/* Navigation and supporting text */
+
+.main-nav a,
+.admin-nav a,
+.field,
+.search-strip label span,
+.metrics span,
+.availability {
+    font-weight: 500;
+}
+
+/* Hero supporting sentence */
+
+.hero-copy .hero-subtitle {
+    font-size: 1.125rem;
+    font-weight: 400;
+    line-height: 1.45;
+    letter-spacing: normal;
+    word-spacing: normal;
+}
+
+/* Prices and statistics */
+
+.vehicle-price strong,
+.large-price,
+.large-price span,
+.total strong,
+.score-header strong,
+.metrics strong,
+.booking-actions > strong {
+    font-weight: 600;
+    letter-spacing: normal;
+}
+
+/* Small labels */
+
+.eyebrow,
+.rank-label {
+    font-weight: 600;
+    letter-spacing: 0.06em;
+}
+
+.recommendation-badge,
+.table-wrapper th {
+    letter-spacing: normal;
+}

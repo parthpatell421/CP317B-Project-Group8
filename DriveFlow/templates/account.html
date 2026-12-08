@@ -3,7 +3,7 @@
 {% block title %}DriveFlow | {{ 'Join DriveFlow' if registering else 'Sign in' }}{% endblock %}
 {% block content %}
 <main class="container account-layout">
-  <div class="account-visual"><div><p class="eyebrow light">YOUR NEXT JOURNEY</p><h1>Make every drive yours.</h1><p>Find the right vehicle, keep track of your rentals and get on the road with confidence.</p></div><img src="{{ url_for('static', filename='images/hero.jpg') }}" alt="Illustrative vehicle on a scenic road"></div>
+  <div class="account-visual"><div><p class="eyebrow light">YOUR NEXT JOURNEY</p><h1 class="welcome-heading">Make every drive yours.</h1><p>Find the right vehicle, keep track of your rentals and get on the road with confidence.</p></div><img src="{{ url_for('static', filename='images/hero.jpg') }}" alt="Illustrative vehicle on a scenic road"></div>
   <section class="panel account-card">
     <p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p><h1>{{ 'Welcome to DriveFlow.' if registering else 'Welcome back.' }}</h1><p class="muted">{{ 'Create an account to start your journey.' if registering else 'Sign in to continue your journey.' }}</p>
     {% if next_url %}<p class="notice">We'll take you back to your selected vehicle after you sign in.</p>{% endif %}

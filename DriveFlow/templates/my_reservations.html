@@ -3,7 +3,7 @@
 {% block title %}DriveFlow | My reservations{% endblock %}
 {% block content %}
 <main class="container">
-  <div class="page-heading"><p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p><h1>Welcome back, {{ first_name }}.</h1><p>Here are your journeys, all in one place.</p></div>
+  <div class="page-heading"><p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p><h1 class="welcome-heading">Welcome back, {{ first_name }}.</h1><p>Here are your journeys, all in one place.</p></div>
   <div class="account-summary panel"><span class="avatar big">{{ initials }}</span><div><strong>{{ current_user.name }}</strong><p class="muted">{{ current_user.email }}</p></div><a class="button button-primary" href="{{ url_for('cars') }}">Plan another trip {{ icon('arrow') }}</a></div>
   <div class="section-title"><h2>My reservations</h2><span class="muted">{{ reservations|length }} bookings</span></div>
   <div class="booking-list">
