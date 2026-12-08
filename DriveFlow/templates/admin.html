@@ -24,6 +24,7 @@ DriveFlow | Admin
             method="POST"
             class="admin-form"
         >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label for="make">Make</label>
             <input
@@ -148,6 +149,7 @@ DriveFlow | Admin
                                 ) }}"
                                 method="POST"
                             >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button
                                     type="submit"
                                     class="small-button"

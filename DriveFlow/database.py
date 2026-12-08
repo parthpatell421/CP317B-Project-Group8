@@ -81,6 +81,22 @@ def initialize_database():
             )
         """)
 
+        # Account schema; old reservations deliberately remain unassigned.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('customer', 'admin')),
+                active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1))
+            )
+        """)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reservations)")}
+        if "user_id" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN user_id INTEGER REFERENCES users(id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS reservations_user_idx ON reservations(user_id)")
+
         # Insert sample vehicles once
         count = conn.execute(
             "SELECT COUNT(*) FROM cars"
@@ -157,8 +173,7 @@ def get_car_reviews(car_id):
 
 def create_reservation(
     car_id,
-    customer_name,
-    customer_email,
+    user_id,
     pickup_date,
     return_date
 ):
@@ -175,23 +190,20 @@ def create_reservation(
             "Return date must be after pickup date."
         )
 
-    customer_name = customer_name.strip()
-    customer_email = customer_email.strip()
-
-    if (
-        not customer_name
-        or len(customer_name) > 100
-        or not customer_email
-        or len(customer_email) > 254
-        or "@" not in customer_email
-    ):
-        raise ValueError("Please enter valid customer details.")
+    pickup_date = start.isoformat()
+    return_date = end.isoformat()
 
     conn = get_connection()
 
     try:
         # Reserve SQLite's write lock before checking
         conn.execute("BEGIN IMMEDIATE")
+        user = conn.execute(
+            "SELECT name, email FROM users WHERE id = ? AND role = 'customer' AND active = 1",
+            (user_id,),
+        ).fetchone()
+        if user is None:
+            raise ValueError("A customer account is required.")
 
         car = conn.execute("""
             SELECT * FROM cars
@@ -237,17 +249,17 @@ def create_reservation(
                 return_date,
                 total_cents,
                 status,
-                access_token
+                access_token, user_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?)
+            VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?)
         """, (
             car_id,
-            customer_name,
-            customer_email,
+            user["name"],
+            user["email"],
             pickup_date,
             return_date,
             total_cents,
-            token
+            token, user_id
         ))
 
         conn.commit()

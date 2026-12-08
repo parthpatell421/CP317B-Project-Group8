@@ -659,3 +659,17 @@ button {
         gap: 5px;
     }
 }
+
+/* Account pages */
+.account-card, .account-booking {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 20px auto;
+}
+.account-card { max-width: 460px; }
+.account-booking { max-width: 800px; }
+.account-card a:not(.primary-button) { text-decoration: underline; }
+.nav-logout { border: 0; background: transparent; padding: 12px; width: 100%; text-align: left; }
+.nav-logout:hover { background: var(--background); }

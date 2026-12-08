@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}DriveFlow | {{ "Create Account" if registering else "Log In" }}{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="account-card">
+
+        <p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p>
+
+        <h1>{{ "Create an account" if registering else "Welcome back" }}</h1>
+
+        {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
+
+        <form method="POST" class="reservation-form">
+
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            {% if registering %}
+
+                <label for="name">Full name</label>
+
+                <input id="name" name="name" autocomplete="name" maxlength="100" required>
+
+            {% endif %}
+
+            <label for="email">Email</label>
+
+            <input type="email" id="email" name="email" autocomplete="email" maxlength="254" required>
+
+            <label for="password">Password</label>
+
+            <input type="password" id="password" name="password" autocomplete="{{ 'new-password' if registering else 'current-password' }}" maxlength="128" required {% if registering %}minlength="8"{% endif %}>
+
+            {% if registering %}
+
+                <label for="confirm_password">Confirm password</label>
+
+                <input type="password" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" required>
+
+            {% endif %}
+
+            <button class="primary-button" type="submit">{{ "Create account" if registering else "Log in" }}</button>
+
+        </form>
+
+        <p>
+
+            {% if registering %}
+
+                Already registered? <a href="{{ url_for('auth.login') }}">Log in</a>
+
+            {% else %}
+
+                New to DriveFlow? <a href="{{ url_for('auth.register') }}">Create an account</a>
+
+            {% endif %}
+
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}
+

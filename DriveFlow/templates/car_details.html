@@ -78,8 +78,7 @@ DriveFlow | Vehicle Details
     <h2>Reserve This Vehicle</h2>
 
     <p>
-        Select your rental dates and enter
-        your information below.
+        Select your rental dates. Your account supplies your contact details.
     </p>
 
     {% if error is defined and error %}
@@ -88,8 +87,8 @@ DriveFlow | Vehicle Details
         </p>
     {% endif %}
 
-    {% if car.available %}
-
+    {% if car.available and current_user and current_user.role == "customer" %}
+        <p>Booking as {{ current_user.name }} ({{ current_user.email }})</p>
         <form
             action="{{ url_for(
                 'reserve_car',
@@ -98,30 +97,7 @@ DriveFlow | Vehicle Details
             method="POST"
             class="reservation-form"
         >
-
-            <label for="customer_name">
-                Full Name
-            </label>
-
-            <input
-                type="text"
-                id="customer_name"
-                name="customer_name"
-                maxlength="100"
-                required
-            >
-
-            <label for="customer_email">
-                Email Address
-            </label>
-
-            <input
-                type="email"
-                id="customer_email"
-                name="customer_email"
-                maxlength="254"
-                required
-            >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label for="pickup_date">
                 Pickup Date
@@ -154,8 +130,11 @@ DriveFlow | Vehicle Details
 
         </form>
 
+    {% elif car.available and not current_user %}
+        <a class="primary-button" href="{{ url_for('auth.login') }}">Log in to reserve</a>
+    {% elif car.available %}
+        <p>Administrator accounts cannot make customer bookings.</p>
     {% else %}
-
         <p class="unavailable">
             This car is currently unavailable.
         </p>

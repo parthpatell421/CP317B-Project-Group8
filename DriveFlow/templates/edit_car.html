@@ -25,6 +25,7 @@ DriveFlow | Edit Vehicle
             method="POST"
             class="admin-form"
         >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <label for="make">Make</label>
             <input

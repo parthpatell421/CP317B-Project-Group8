@@ -47,6 +47,11 @@
                 Vehicles
             </a>
 
+            {% if current_user %}
+                <span class="nav-link">{{ current_user.name }}</span>
+            {% else %}
+                <a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a>
+            {% endif %}
             <button
                 type="button"
                 id="menu-button"
@@ -71,13 +76,21 @@
         Browse Cars
     </a>
 
-    <a href="{{ url_for('admin') }}">
-        Admin Demo
-    </a>
-
-    <a href="{{ url_for('admin_reservations') }}">
-        Staff Reservations
-    </a>
+    {% if current_user %}
+        {% if current_user.role == "admin" %}
+            <a href="{{ url_for('admin') }}">Admin Dashboard</a>
+            <a href="{{ url_for('admin_reservations') }}">Staff Reservations</a>
+        {% else %}
+            <a href="{{ url_for('auth.my_reservations') }}">My Reservations</a>
+        {% endif %}
+        <form method="POST" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="nav-logout">Log out</button>
+        </form>
+    {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a href="{{ url_for('auth.register') }}">Create account</a>
+    {% endif %}
 
 </nav>
 

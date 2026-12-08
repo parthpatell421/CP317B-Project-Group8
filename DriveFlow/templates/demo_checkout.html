@@ -83,6 +83,7 @@ DriveFlow | Demo Checkout
                     token=reservation.access_token
                 ) }}"
             >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button
                     name="outcome"
                     value="Success"
@@ -100,6 +101,7 @@ DriveFlow | Demo Checkout
                     token=reservation.access_token
                 ) }}"
             >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button
                     name="outcome"
                     value="Failed"

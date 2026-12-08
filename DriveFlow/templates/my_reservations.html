@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}DriveFlow | My Reservations{% endblock %}
+
+{% block content %}
+
+<main class="page-container">
+
+    <section class="section-heading">
+
+        <p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p>
+
+        <h1>My Reservations</h1>
+
+        <p>Welcome, {{ current_user.name }}.</p>
+
+    </section>
+
+    {% for booking in reservations %}
+
+        <article class="account-booking">
+
+            <h2>{{ booking.make }} {{ booking.model }}</h2>
+
+            <p>#{{ booking.id }} · {{ booking.status }}</p>
+
+            <p>{{ booking.pickup_date }} → {{ booking.return_date }}</p>
+
+            <p><strong>{{ booking.total_cents | cad }}</strong></p>
+
+            <a class="primary-button" href="{{ url_for('reservation_success', token=booking.access_token) }}">View reservation</a>
+        </article>
+
+    {% else %}
+
+        <p>You have no reservations yet.</p>
+
+        <a class="primary-button" href="{{ url_for('cars') }}">Browse vehicles</a>
+
+    {% endfor %}
+
+</main>
+
+{% endblock %}
+

@@ -11,7 +11,8 @@ from flask import (
     request,
     redirect,
     url_for,
-    abort
+    abort,
+    g
 )
 
 
@@ -21,19 +22,20 @@ from database import (
     get_car,
     get_car_reviews,
     create_reservation,
-    get_reservation_by_token,
     get_all_reservations,
     add_car,
     update_car,
     update_car_availability,
     simulate_payment,
-    get_latest_simulated_payment,
-    get_reservation_by_token
+    get_latest_simulated_payment
 )
+
+from auth import init_auth, owned_reservation
 
 app = Flask(__name__)
 
 initialize_database()
+init_auth(app)
 
 
 @app.template_filter("cad")
@@ -94,14 +96,6 @@ def reserve_car(car_id):
     if car is None:
         abort(404)
 
-    name = request.form.get(
-        "customer_name", ""
-    ).strip()
-
-    email = request.form.get(
-        "customer_email", ""
-    ).strip()
-
     pickup = request.form.get(
         "pickup_date", ""
     )
@@ -113,8 +107,7 @@ def reserve_car(car_id):
     try:
         reservation_id, token = create_reservation(
             car_id,
-            name,
-            email,
+            g.user["id"],
             pickup,
             return_date
         )
@@ -142,7 +135,7 @@ def reserve_car(car_id):
 @app.route("/reservation/<token>")
 def reservation_success(token):
 
-    reservation = get_reservation_by_token(token)
+    reservation = owned_reservation(token)
 
     if reservation is None:
         abort(404)
@@ -302,7 +295,7 @@ def admin_reservations():
 
 @app.route("/demo-checkout/<token>")
 def demo_checkout(token):
-    reservation = get_reservation_by_token(token)
+    reservation = owned_reservation(token)
 
     if reservation is None:
         abort(404)
@@ -327,6 +320,7 @@ def demo_checkout(token):
     methods=["POST"]
 )
 def submit_demo_payment(token):
+    owned_reservation(token)
     outcome = request.form.get("outcome", "")
 
     try:
@@ -346,7 +340,7 @@ def submit_demo_payment(token):
 
 @app.route("/demo-payment-result/<token>")
 def demo_payment_result(token):
-    reservation = get_reservation_by_token(token)
+    reservation = owned_reservation(token)
 
     if reservation is None:
         abort(404)
