@@ -96,6 +96,10 @@ def initialize_database():
         if "user_id" not in columns:
             conn.execute("ALTER TABLE reservations ADD COLUMN user_id INTEGER REFERENCES users(id)")
         conn.execute("CREATE INDEX IF NOT EXISTS reservations_user_idx ON reservations(user_id)")
+        if "hold_expires_at" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN hold_expires_at TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS reservations_dates_idx ON reservations(car_id, status, pickup_date, return_date)")
+
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -198,6 +202,7 @@ def create_reservation(
     try:
         # Reserve SQLite's write lock before checking
         conn.execute("BEGIN IMMEDIATE")
+        expire_pending(conn)
         user = conn.execute(
             "SELECT name, email FROM users WHERE id = ? AND role = 'customer' AND active = 1",
             (user_id,),
@@ -249,9 +254,9 @@ def create_reservation(
                 return_date,
                 total_cents,
                 status,
-                access_token, user_id
+                access_token, user_id, hold_expires_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, datetime('now', '+30 minutes'))
         """, (
             car_id,
             user["name"],
@@ -276,11 +281,12 @@ def create_reservation(
 
 def get_reservation_by_token(token):
     with get_connection() as conn:
+        expire_pending(conn)
         return conn.execute("""
             SELECT
                 reservations.*,
                 cars.make,
-                cars.model
+                cars.model, cars.category, cars.seats
             FROM reservations
             JOIN cars
                 ON reservations.car_id = cars.id
@@ -290,11 +296,12 @@ def get_reservation_by_token(token):
 
 def get_all_reservations():
     with get_connection() as conn:
+        expire_pending(conn)
         return conn.execute("""
             SELECT
                 reservations.*,
                 cars.make,
-                cars.model
+                cars.model, cars.category, cars.seats
             FROM reservations
             JOIN cars
                 ON reservations.car_id = cars.id
@@ -367,6 +374,7 @@ def simulate_payment(token, outcome):
     try:
         # Lock writes during the status update.
         conn.execute("BEGIN IMMEDIATE")
+        expire_pending(conn)
 
         reservation = conn.execute("""
             SELECT *
@@ -427,3 +435,41 @@ def get_latest_simulated_payment(reservation_id):
             ORDER BY id DESC
             LIMIT 1
         """, (reservation_id,)).fetchone()
+
+
+def expire_pending(conn):
+    """Expire new, timed-out holds; historical untimed records are preserved."""
+    conn.execute("""
+        UPDATE reservations SET status = 'Expired'
+        WHERE status = 'Pending' AND hold_expires_at IS NOT NULL
+        AND hold_expires_at <= CURRENT_TIMESTAMP
+    """)
+
+
+def release_pending(token, user_id):
+    with get_connection() as conn:
+        expire_pending(conn)
+        result = conn.execute("""
+            UPDATE reservations SET status = 'Cancelled'
+            WHERE access_token = ? AND user_id = ? AND status = 'Pending'
+        """, (token, user_id))
+        return result.rowcount == 1
+
+
+def get_catalogue_vehicles(start=None, end=None):
+    """Review aggregates and conflict status, without exposing customer data."""
+    with get_connection() as conn:
+        expire_pending(conn)
+        return conn.execute("""
+            SELECT cars.*, COALESCE(rr.review_count, 0) AS review_count,
+                   rr.rating_avg, EXISTS (
+                       SELECT 1 FROM reservations r
+                       WHERE r.car_id = cars.id AND r.status IN ('Pending', 'Confirmed')
+                       AND r.pickup_date < ? AND r.return_date > ?
+                   ) AS date_conflict
+            FROM cars LEFT JOIN (
+                SELECT car_id, COUNT(*) AS review_count, AVG(rating) AS rating_avg
+                FROM reviews GROUP BY car_id
+            ) rr ON rr.car_id = cars.id
+            ORDER BY cars.id
+        """, (end, start)).fetchall()

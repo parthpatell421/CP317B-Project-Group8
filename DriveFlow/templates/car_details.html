@@ -1,173 +1,35 @@
-
 {% extends "base.html" %}
-
-{% block title %}
-DriveFlow | Vehicle Details
-{% endblock %}
-
+{% from '_components.html' import icon,photo,rating with context %}
+{% block title %}DriveFlow | {{ car.make }} {{ car.model }}{% endblock %}
 {% block content %}
-
-<main class="page-container">
-
-    <a href="{{ url_for('cars') }}" class="back-link">
-        ← Back to Vehicles
-    </a>
-
-    <section class="details-layout">
-
-        <div class="details-image">
-
-            <span class="details-icon">🚘</span>
-
-            <p>
-                {{ car.make }} {{ car.model }}
-            </p>
-
-        </div>
-
-        <div class="details-content">
-
-            <p class="eyebrow">
-                VEHICLE INFORMATION
-            </p>
-
-            <h1>
-                {{ car.make }} {{ car.model }}
-            </h1>
-
-            <div class="spec-list">
-
-                <p>
-                    <strong>Category</strong>
-                    <span>{{ car.category }}</span>
-                </p>
-
-                <p>
-                    <strong>Seats</strong>
-                    <span>{{ car.seats }}</span>
-                </p>
-
-                <p>
-                    <strong>Status</strong>
-
-                    {% if car.available %}
-                        <span class="available">Available</span>
-                    {% else %}
-                        <span class="unavailable">Unavailable</span>
-                    {% endif %}
-
-                </p>
-
-            </div>
-
-            <div class="vehicle-price">
-
-                <strong>
-                    {{ car.daily_price_cents | cad }}
-                </strong>
-
-                <span>per day</span>
-
-            </div>
-
-            
-<!-- RESERVATION FORM -->
-
-<section class="reservation-section">
-
-    <h2>Reserve This Vehicle</h2>
-
-    <p>
-        Select your rental dates. Your account supplies your contact details.
-    </p>
-
-    {% if error is defined and error %}
-        <p class="form-error" role="alert">
-            {{ error }}
-        </p>
-    {% endif %}
-
-    {% if car.available and current_user and current_user.role == "customer" %}
-        <p>Booking as {{ current_user.name }} ({{ current_user.email }})</p>
-        <form
-            action="{{ url_for(
-                'reserve_car',
-                car_id=car.id
-            ) }}"
-            method="POST"
-            class="reservation-form"
-        >
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-            <label for="pickup_date">
-                Pickup Date
-            </label>
-
-            <input
-                type="date"
-                id="pickup_date"
-                name="pickup_date"
-                required
-            >
-
-            <label for="return_date">
-                Return Date
-            </label>
-
-            <input
-                type="date"
-                id="return_date"
-                name="return_date"
-                required
-            >
-
-            <button
-                type="submit"
-                class="primary-button"
-            >
-                Request Reservation
-            </button>
-
-        </form>
-
-    {% elif car.available and not current_user %}
-        <a class="primary-button" href="{{ url_for('auth.login') }}">Log in to reserve</a>
-    {% elif car.available %}
-        <p>Administrator accounts cannot make customer bookings.</p>
-    {% else %}
-        <p class="unavailable">
-            This car is currently unavailable.
-        </p>
-
-    {% endif %}
-
-</section>
-
-
-        </div>
-
-    </section>
-
-    <section class="reviews-section">
-        <h2>Customer Reviews</h2>
-
-        {% for review in reviews %}
-
-            <article class="review-card">
-                <strong>{{ review.reviewer_name }}</strong>
-                <p>
-                    Rating: {{ review.rating }}/5
-                </p>
-                <p>{{ review.comment }}</p>
-            </article>
-
-        {% else %}
-
-            <p>No reviews available for this vehicle yet.</p>
-
-        {% endfor %}
-    </section>
-
+<main class="container" {% if request.args.get('section') == 'reviews' %}data-scroll-review{% endif %}>
+  <a class="back-link" href="{{ back }}">{{ icon('back',18) }} Back to results</a>
+  <div class="page-heading"><h1>Great choice, {{ first_name }}.</h1><p>Let's get you one step closer to the road.</p></div>
+  <div class="detail-grid">
+    <div class="detail-main">
+      <section class="panel detail-card">{{ photo(car,'detail-photo') }}
+        <h2>{{ car.make }} {{ car.model }}</h2><p class="muted">{{ car.category }} · {{ car.seats }} seats</p>
+        <div class="detail-meta">{{ rating(car,'#reviews') }}<span class="availability {{ 'good' if bookable else ('bad' if not car.available or (days and car.date_conflict) else 'muted') }}">{{ icon('check' if bookable else 'alert',18) }}{{ 'Available for your dates' if bookable else ('Unavailable for these dates' if days or not car.available else 'Select dates to check availability') }}</span></div>
+      </section>
+      <section class="panel padded"><h2>Vehicle overview</h2><div class="spec-grid"><div>{{ icon('car') }}<span><small>Vehicle type</small><strong>{{ car.category }}</strong></span></div><div>{{ icon('users') }}<span><small>Seating capacity</small><strong>{{ car.seats }} seats</strong></span></div></div></section>
+      <section class="panel padded" id="reviews"><h2>Customer reviews</h2>{{ rating(car) }}
+      {% for review in reviews %}<article class="review"><div><strong>{{ review.reviewer_name }}</strong><span class="rating">{{ icon('star',16) }} {{ review.rating }}/5</span></div><p>{{ review.comment }}</p></article>
+      {% else %}<p class="muted">No reviews have been submitted for this vehicle yet.</p>{% endfor %}</section>
+    </div>
+    <aside class="panel padded booking-card">
+      <h2>Your rental</h2><div class="large-price">{{ car.daily_price_cents|cad }}<span> / day</span></div>
+      {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+      <form method="get" action="{{ url_for('car_details', car_id=car.id) }}" class="form-stack date-form">
+        <input type="hidden" name="back" value="{{ back }}">
+        <label class="field">Pickup date<input type="date" name="pickup_date" min="{{ today }}" value="{{ start }}" required></label>
+        <label class="field">Return date<input type="date" name="return_date" min="{{ today }}" value="{{ end }}" required></label>
+        <button type="submit" class="button button-outline full">Check dates &amp; price</button>
+      </form>
+      {% if days %}<p class="muted">{{ days }} rental day{{ 's' if days != 1 else '' }}</p><hr><h3>Price breakdown</h3><dl class="breakdown"><dt>Rental rate × {{ days }} days</dt><dd>{{ (car.daily_price_cents*days)|cad }}</dd></dl><div class="total"><span>Total</span><strong>{{ (car.daily_price_cents*days)|cad }}</strong></div>{% endif %}
+      {% if bookable %}<form method="post" action="{{ url_for('reserve_car', car_id=car.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="pickup_date" value="{{ start }}"><input type="hidden" name="return_date" value="{{ end }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="button button-primary full">Request reservation {{ icon('arrow') }}</button></form>
+      {% elif days %}<p class="notice">Choose different dates to reserve this vehicle.</p>{% else %}<p class="muted small">Check both dates before requesting a reservation.</p>{% endif %}
+      <p class="small muted center">Demo checkout — no real charges. Base rental only; no additional fees calculated.</p>
+    </aside>
+  </div>
 </main>
-
 {% endblock %}

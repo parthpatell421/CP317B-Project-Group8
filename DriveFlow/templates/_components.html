@@ -1,0 +1,53 @@
+{% macro icon(name, size=20) -%}
+<svg class="icon" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'calendar' %}<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>
+{% elif name == 'car' %}<path d="M5 17v2M19 17v2M3 13l2-6h14l2 6v4H3zM3 13h18M7 15h1M16 15h1"/>
+{% elif name == 'users' %}<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 5v2"/>
+{% elif name == 'arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>
+{% elif name == 'back' %}<path d="M20 12H5m6-6-6 6 6 6"/>
+{% elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>
+{% elif name == 'moon' %}<path d="M21 13A9 9 0 0 1 11 3 9 9 0 1 0 21 13z"/>
+{% elif name == 'chevron' %}<path d="m6 9 6 6 6-6"/>
+{% elif name == 'star' %}<path fill="currentColor" stroke="none" d="m12 2 3 6.2 6.8 1-4.9 4.7 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.7L9 8.2z"/>
+{% elif name == 'check' %}<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>
+{% elif name == 'filter' %}<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>
+{% elif name == 'grid' %}<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+{% elif name == 'list' %}<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/>
+{% elif name == 'spark' %}<path d="m12 2 2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2zM19 2v4M17 4h4"/>
+{% elif name == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{% elif name == 'alert' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>
+{% elif name == 'menu' %}<path d="M4 6h16M4 12h16M4 18h16"/>
+{% else %}<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>{% endif %}
+</svg>
+{%- endmacro %}
+{% macro photo(car, extra='') -%}
+{% set src = vehicle_image(car) %}
+<div class="vehicle-photo {{ extra }}">
+{% if src %}<img src="{{ url_for('static', filename='images/' ~ src) }}" alt="Illustrative {{ car.make }} {{ car.model }}" loading="lazy">
+{% else %}<div class="photo-fallback">{{ icon('car', 48) }}<span>Vehicle image pending</span></div>{% endif %}
+</div>
+{%- endmacro %}
+{% macro rating(car, href=None) -%}
+{% if car.review_count %}
+{% if href %}<a class="rating rating-link" href="{{ href }}">{% else %}<span class="rating">{% endif %}
+{{ icon('star',18) }} <strong>{{ '%.1f'|format(car.rating_avg) }}/5</strong> <span class="muted">({{ car.review_count }} review{{ 's' if car.review_count != 1 else '' }})</span>
+{% if href %}</a>{% else %}</span>{% endif %}
+{% else %}<span class="muted small">No reviews yet</span>{% endif %}
+{%- endmacro %}
+{% macro badge(status) -%}
+<span class="status status-{{ status|lower|replace(' ','-') }}">{{ status }}</span>
+{%- endmacro %}
+{% macro steps(current) -%}
+<div class="steps" aria-label="Booking progress">
+{% for label in ['Vehicle', 'Review & checkout', 'Confirmation'] %}
+<span class="step {% if loop.index == current %}step-current{% elif loop.index < current %}step-complete{% endif %}"><span class="step-dot">{% if loop.index < current %}{{ icon('check',18) }}{% else %}{{ loop.index }}{% endif %}</span>{{ label }}</span>
+{% endfor %}
+</div>
+{%- endmacro %}
+{% macro admin_nav() -%}
+<aside class="admin-nav panel"><p class="eyebrow">Management</p>
+<a class="{{ 'active' if request.endpoint in ('admin','admin_edit_car') else '' }}" href="{{ url_for('admin') }}">{{ icon('car') }} Fleet inventory</a>
+<a class="{{ 'active' if request.endpoint == 'admin_reservations' else '' }}" href="{{ url_for('admin_reservations') }}">{{ icon('calendar') }} Reservations</a>
+<a href="{{ url_for('home') }}">{{ icon('back') }} Customer website</a>
+</aside>
+{%- endmacro %}

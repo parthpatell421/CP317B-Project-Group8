@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import click
 from dotenv import load_dotenv
@@ -18,6 +19,7 @@ auth = Blueprint("auth", __name__)
 CUSTOMER_ROUTES = {
     "reserve_car", "reservation_success", "demo_checkout",
     "submit_demo_payment", "demo_payment_result", "auth.my_reservations",
+    "car_details", "release_reservation",
 }
 
 
@@ -89,6 +91,8 @@ def init_auth(app):
         customer_route = request.endpoint in CUSTOMER_ROUTES
         if admin_route or customer_route:
             if g.user is None:
+                if request.endpoint == "car_details":
+                    return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
                 return redirect(url_for("auth.login"))
             if g.user["role"] != ("admin" if admin_route else "customer"):
                 abort(403)
@@ -119,11 +123,25 @@ def init_auth(app):
     app.register_blueprint(auth)
 
 
+def safe_next(value):
+    """Allow only local vehicle detail destinations; reject open redirects."""
+    if not value or any(char in value for char in ("\\", "\r", "\n")):
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    if parsed.scheme or parsed.netloc or not re.fullmatch(r"/cars/[0-9]+", parsed.path):
+        return None
+    return value if value.startswith("/cars/") else None
+
+
 def start_session(user):
     session.clear()
     session["user_id"] = user["id"]
     session.permanent = True
-    return redirect(url_for("admin" if user["role"] == "admin" else "cars"))
+    destination = safe_next(request.values.get("next")) if user["role"] == "customer" else None
+    return redirect(destination or url_for("admin" if user["role"] == "admin" else "cars"))
 
 
 @auth.route("/register", methods=["GET", "POST"])
@@ -141,7 +159,7 @@ def register():
                 return start_session(find_user(email))
             except ValueError as exc:
                 error = str(exc)
-    return render_template("account.html", registering=True, error=error), 400 if error else 200
+    return render_template("account.html", registering=True, error=error, next_url=safe_next(request.values.get("next"))), 400 if error else 200
 
 
 @auth.route("/login", methods=["GET", "POST"])
@@ -155,7 +173,7 @@ def login():
         ):
             return start_session(user)
         error = "Incorrect email or password."
-    return render_template("account.html", registering=False, error=error), 400 if error else 200
+    return render_template("account.html", registering=False, error=error, next_url=safe_next(request.values.get("next"))), 400 if error else 200
 
 
 @auth.post("/logout")
@@ -167,8 +185,9 @@ def logout():
 @auth.get("/my-reservations")
 def my_reservations():
     with database.get_connection() as conn:
+        database.expire_pending(conn)
         reservations = conn.execute("""
-            SELECT reservations.*, cars.make, cars.model
+            SELECT reservations.*, cars.make, cars.model, cars.category, cars.seats
             FROM reservations JOIN cars ON cars.id = reservations.car_id
             WHERE user_id = ? ORDER BY reservations.id DESC
         """, (g.user["id"],)).fetchall()

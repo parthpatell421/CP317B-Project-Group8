@@ -66,15 +66,16 @@ class DriveFlowBaselineTests(unittest.TestCase):
         return response.headers["Location"].rsplit("/", 1)[-1]
 
     def test_public_pages(self):
-        for path in ("/", "/cars", "/cars?category=SUV", "/cars/1"):
+        for path in ("/", "/cars", "/cars?category=SUV"):
             with self.subTest(path=path):
                 self.assertEqual(
                     self.client.get(path).status_code, 200
                 )
 
-        self.assertEqual(
-            self.client.get("/cars/999999").status_code, 404
-        )
+        self.assertEqual(self.client.get("/cars/1").status_code, 302)
+        self.register_customer()
+        self.assertEqual(self.client.get("/cars/1").status_code, 200)
+        self.assertEqual(self.client.get("/cars/999999").status_code, 404)
 
     def test_reservation_price_and_status(self):
         token = self.reserve()
@@ -224,7 +225,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
 
     def test_reservation_ownership(self):
         token = self.reserve()
-        self.assertEqual(self.client.get(f"/reservation/{token}").status_code, 200)
+        self.assertEqual(self.client.get(f"/reservation/{token}", follow_redirects=True).status_code, 200)
         self.assertIn(b"#1", self.client.get("/my-reservations").data)
         self.post("/logout", {})
         self.register_customer("other@example.test")

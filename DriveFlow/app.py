@@ -1,5 +1,6 @@
 
 from datetime import date
+from urllib.parse import urlsplit
 from decimal import (
     Decimal,
     InvalidOperation
@@ -27,20 +28,43 @@ from database import (
     update_car,
     update_car_availability,
     simulate_payment,
+    get_catalogue_vehicles,
+    release_pending,
     get_latest_simulated_payment
 )
 
 from auth import init_auth, owned_reservation
+from smartmatch import smartmatch
+from catalogue import catalogue_options, filter_vehicles, rental_dates, vehicle_image, CATEGORIES
 
 app = Flask(__name__)
 
 initialize_database()
 init_auth(app)
+app.register_blueprint(smartmatch)
 
 
 @app.template_filter("cad")
 def format_cad(cents):
     return f"CA${cents / 100:,.2f}"
+
+
+@app.context_processor
+def presentation_context():
+    user = g.get("user")
+    name = user["name"].strip() if user else ""
+    return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
+                initials="".join(part[0].upper() for part in name.split()[:2]),
+                vehicle_image=vehicle_image, categories=CATEGORIES)
+
+
+@app.template_filter("date_label")
+def date_label(value):
+    try:
+        day = date.fromisoformat(value)
+        return day.strftime("%b") + f" {day.day}, {day.year}"
+    except (ValueError, TypeError):
+        return value or "Not selected"
 
 
 @app.route("/")
@@ -50,38 +74,51 @@ def home():
 
 @app.route("/cars")
 def cars():
-    category = request.args.get("category", "All")
-    allowed_categories = {"All", "SUV", "Sedan", "Minivan"}
+    try:
+        values, start, end, days, passengers, max_cents, min_rating = catalogue_options(request.args)
+    except ValueError as error:
+        values, start, end, days, passengers, max_cents, min_rating = catalogue_options({})
+        return render_template("cars.html", cars=[], values=values, days=days,
+                               error=str(error)), 400
+    vehicles = filter_vehicles(get_catalogue_vehicles(start, end), values["category"],
+                               passengers, max_cents, min_rating, values["sort"], days)
+    return render_template("cars.html", cars=vehicles, values=values, days=days)
 
-    if category not in allowed_categories:
-        category = "All"
 
-    if category == "All":
-        vehicles = get_all_cars()
-    else:
-        vehicles = get_all_cars(category)
+def catalogue_back(value, start=None, end=None):
+    if value and not any(c in value for c in ("\\", "\r", "\n")):
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme and not parsed.netloc and parsed.path == "/cars" and value.startswith("/cars"):
+                return value
+        except ValueError:
+            pass
+    return url_for("cars", pickup_date=start or "", return_date=end or "")
 
-    return render_template(
-        "cars.html",
-        cars=vehicles,
-        selected_category=category
-    )
+
+def detail_context(car_id, pickup="", returned="", back="", error=None):
+    car = get_car(car_id)
+    if car is None:
+        abort(404)
+    start, end, days = None, None, None
+    try:
+        start, end, days = rental_dates(pickup, returned)
+    except ValueError as exc:
+        error = error or str(exc)
+    row = next((c for c in get_catalogue_vehicles(start, end) if c["id"] == car_id), None)
+    if row is None:
+        abort(404)
+    return dict(car=row, reviews=get_car_reviews(car_id), start=start or pickup,
+                end=end or returned, days=days,
+                bookable=bool(days and row["available"] and not row["date_conflict"]),
+                back=catalogue_back(back, start, end), error=error)
 
 
 @app.route("/cars/<int:car_id>")
 def car_details(car_id):
-    car = get_car(car_id)
-
-    if car is None:
-        abort(404)
-
-    reviews = get_car_reviews(car_id)
-
-    return render_template(
-        "car_details.html",
-        car=car,
-        reviews=reviews
-    )
+    context = detail_context(car_id, request.args.get("pickup_date", ""),
+                             request.args.get("return_date", ""), request.args.get("back", ""))
+    return render_template("car_details.html", **context), 400 if context["error"] else 200
 
 
 # ----------------------------------
@@ -105,6 +142,9 @@ def reserve_car(car_id):
     )
 
     try:
+        start, end, days = rental_dates(pickup, return_date)
+        if not days:
+            raise ValueError("Choose both rental dates.")
         reservation_id, token = create_reservation(
             car_id,
             g.user["id"],
@@ -113,12 +153,9 @@ def reserve_car(car_id):
         )
 
     except ValueError as error:
-        return render_template(
-            "car_details.html",
-            car=car,
-            reviews=get_car_reviews(car_id),
-            error=str(error)
-        ), 400
+        return render_template("car_details.html", **detail_context(
+            car_id, pickup, return_date, request.form.get("back", ""), str(error)
+        )), 400
 
     return redirect(
         url_for(
@@ -140,10 +177,18 @@ def reservation_success(token):
     if reservation is None:
         abort(404)
 
-    return render_template(
-        "reservation_success.html",
-        reservation=reservation
-    )
+    if reservation["status"] == "Pending":
+        return redirect(url_for("demo_checkout", token=token))
+    return redirect(url_for("demo_payment_result", token=token))
+
+
+@app.post("/reservation/<token>/release")
+def release_reservation(token):
+    reservation = owned_reservation(token)
+    if not release_pending(token, g.user["id"]):
+        abort(400, "Only pending reservations can be released.")
+    return redirect(url_for("car_details", car_id=reservation["car_id"],
+                            pickup_date=reservation["pickup_date"], return_date=reservation["return_date"]))
 
 
 # ----------------------------------
@@ -188,11 +233,12 @@ def validate_car_form(form):
 @app.route("/admin")
 def admin():
     vehicles = get_all_cars()
-
-    return render_template(
-        "admin.html",
-        cars=vehicles
-    )
+    reservations = get_all_reservations()
+    stats = dict(fleet=len(vehicles), active=sum(c["available"] for c in vehicles),
+                 pending=sum(r["status"] == "Pending" for r in reservations),
+                 confirmed=sum(r["status"] == "Confirmed" for r in reservations),
+                 booked=sum(r["total_cents"] for r in reservations if r["status"] == "Confirmed"))
+    return render_template("admin.html", cars=vehicles, stats=stats)
 
 
 # ----------------------------------
@@ -305,10 +351,10 @@ def demo_checkout(token):
             url_for("demo_payment_result", token=token)
         )
 
-    return render_template(
-        "demo_checkout.html",
-        reservation=reservation
-    )
+    days = (date.fromisoformat(reservation["return_date"]) -
+            date.fromisoformat(reservation["pickup_date"])).days
+    return render_template("demo_checkout.html", reservation=reservation,
+                           days=days, daily_cents=reservation["total_cents"] // days if days > 0 else 0)
 
 
 # ----------------------------------
@@ -356,6 +402,13 @@ def demo_payment_result(token):
     )
 
 
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+def error_page(error):
+    return render_template("error.html", error=error), error.code
 
 
 if __name__ == "__main__":

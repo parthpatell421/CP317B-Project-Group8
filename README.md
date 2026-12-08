@@ -56,3 +56,80 @@ Each developer has their own local database.
 
 
 
+
+## SmartMatch (explainable recommendation engine)
+
+Open **SmartMatch** from the home page or the navigation menu. Enter rental
+dates, passenger count (including driver), total budget in CAD, vehicle
+category preference, and optimization priority.
+
+- Hard requirements: active vehicle, no overlapping Pending/Confirmed booking,
+  enough seats, and total rental cost within budget.
+- Soft preferences: score up to 100 points across price, category and seating.
+  Balanced uses 45/35/20, Savings uses 70/20/10, More seating uses 25/20/55.
+  Price points = floor(price weight × cheapest eligible total / vehicle total)
+  (a free rental earns full price points). Category points are full if matched
+  or Any is selected, otherwise zero. Seating points = floor(seating weight ×
+  vehicle seats / largest eligible seat count).
+- Scores are relative to eligible vehicles in the current search, not AI
+  probabilities. Ties sort by total price, then ID.
+- The top three results start in a simple view: green (top match), orange
+  (second choice), red (third choice). These are relative ranking labels, not
+  absolute quality or review scores. If fewer vehicles qualify, only the
+  available ranks appear. Click a coloured badge to open the detailed scores
+  for the same search, including price, category and seating components.
+  Selected dates carry into the reservation form; the booking transaction
+  rechecks availability and current rates. No reservation is created by searching.
+- The rental lifecycle currently treats Pending and Confirmed as blockers.
+  Pending expiry and cancellation workflows are planned separately.
+- No new dependency, external service, or database schema change.
+
+Run automated tests from the `DriveFlow/` application directory:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Redesigned prototype
+
+The prototype includes a shared, responsive DriveFlow design system, offline
+Inter variable typography, light/dark preferences, locally stored illustrative
+vehicle images, homepage rental search, filterable list/grid catalogue,
+database-calculated vehicle rating averages, authenticated vehicle details with
+date preservation, consolidated demo checkout, customer reservations, SmartMatch,
+and an administrator inventory/reservation dashboard.
+
+From the repository root:
+
+```bash
+cd DriveFlow
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m flask --app app create-admin
+python app.py
+```
+
+Open http://127.0.0.1:5000. Register a customer using the web interface. The
+administrator command prompts for credentials and is optional if you already
+have an administrator account. No production deployment is required.
+
+New pending reservations hold the vehicle for 30 minutes and can be
+released by their owner from checkout. Timed-out holds become Expired, not
+deleted. Historical untimed pending records are retained. Existing bookings
+retain their saved totals even if an administrator changes the daily rate.
+The schema migration adds one nullable timestamp to the reservations table.
+
+The images are generated illustrative prototype assets; they do not represent
+verified physical inventory. Vehicles without a matching image have a neutral
+placeholder. Ratings are calculated from database records and are not marked
+as verified. Inter is distributed under SIL OFL 1.1; its license is included.
+This first prototype does not implement real payments, live competitor APIs,
+multi-location rentals, verified review submissions or invitation-only access.
+The development server is for local demonstrations, not public hosting.
+
+Test from the application directory:
+
+```bash
+python -m unittest discover -s tests -v
+```

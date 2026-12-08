@@ -1,77 +1,36 @@
-
 {% extends "base.html" %}
-
-{% block title %}
-DriveFlow | Home
-{% endblock %}
-
+{% from '_components.html' import icon with context %}
+{% block title %}DriveFlow | Find your next drive{% endblock %}
 {% block content %}
-
-<main class="page-container">
-
-    <section class="hero">
-
-        <div class="hero-content">
-
-            <p class="eyebrow">
-                PREMIUM RENTAL EXPERIENCE
-            </p>
-
-            <h1>
-                Drive<br>
-                your way.
-            </h1>
-
-            <p class="hero-description">
-                Find a vehicle that suits your journey.
-                Browse our selection and discover your
-                next rental with DriveFlow.
-            </p>
-
-            <a
-                href="{{ url_for('cars') }}"
-                class="primary-button"
-            >
-                Explore Vehicles
-            </a>
-
-        </div>
-
-        <div class="hero-visual">
-
-            <div class="hero-decoration">
-                DRIVEFLOW
-            </div>
-
-            <div class="car-placeholder">
-                <span class="placeholder-icon">🚘</span>
-                <span>YOUR NEXT DRIVE</span>
-            </div>
-
-        </div>
-
-    </section>
-
-    <section class="home-features">
-
-        <div>
-            <h2>Choose your ride.</h2>
-            <p>
-                Browse our range of sedans,
-                SUVs, and other vehicles.
-            </p>
-        </div>
-
-        <div>
-            <h2>Travel your way.</h2>
-            <p>
-                View vehicle information
-                and compare rental rates.
-            </p>
-        </div>
-
-    </section>
-
+<main class="container home-page">
+  <section class="home-hero">
+    <div class="hero-copy">
+      <p class="eyebrow light">THE SMARTER WAY TO RENT</p>
+      <h1>Find your next drive.</h1>
+      <p class="hero-subtitle">The right car for every journey.</p>
+      <p>Choose a vehicle that fits your plans, not the other way around.</p>
+    </div>
+    <img src="{{ url_for('static', filename='images/hero.jpg') }}" alt="Illustrative SUV on a scenic road" class="hero-image">
+  </section>
+  <form class="search-strip hero-search panel" action="{{ url_for('cars') }}" method="get">
+    <label>{{ icon('calendar',23) }}<span>Pickup date<input type="date" name="pickup_date" min="{{ today }}" required></span></label>
+    <label>{{ icon('calendar',23) }}<span>Return date<input type="date" name="return_date" min="{{ today }}" required></span></label>
+    <label>{{ icon('car',23) }}<span>Vehicle type<select name="category">{% for c in categories %}<option value="{{ c }}">{{ 'Any vehicle' if c == 'All' else c }}</option>{% endfor %}</select></span></label>
+    <button class="button button-primary" type="submit">Find vehicles {{ icon('arrow') }}</button>
+  </form>
+  <section class="smart-banner">
+    <span class="banner-icon">{{ icon('spark',32) }}</span><div><h2>Not sure which car to choose?</h2><p>Find a vehicle tailored to your trip and budget.</p></div>
+    <a class="button button-secondary" href="{{ url_for('smartmatch.search') }}">Try SmartMatch {{ icon('arrow') }}</a>
+  </section>
+  <section><div class="section-title"><div><h2>Explore our fleet</h2><p class="muted">Browse by the type of vehicle you need.</p></div><a class="text-link" href="{{ url_for('cars') }}">View all vehicles {{ icon('arrow') }}</a></div>
+    <div class="category-grid">
+      {% for name, image, description in [('Sedan','honda-accord.jpg','Practical and comfortable'),('SUV','mercedes-gle.jpg','Room for your adventures'),('Minivan','minivan.jpg','Space for the whole group')] %}
+      <a class="category-card panel" href="{{ url_for('cars', category=name) }}">
+        <img src="{{ url_for('static', filename='images/' ~ image) }}" alt="Illustrative {{ name }}">
+        <div><span><h3>{{ name }}</h3><small>{{ description }}</small></span>{{ icon('arrow') }}</div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
 </main>
-
 {% endblock %}

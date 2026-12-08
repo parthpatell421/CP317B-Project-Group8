@@ -1,100 +1,20 @@
-
 {% extends "base.html" %}
-
-{% block title %}
-DriveFlow | Demo Payment Result
-{% endblock %}
-
+{% from '_components.html' import icon,photo,steps,badge with context %}
+{% block title %}DriveFlow | Reservation status{% endblock %}
 {% block content %}
-
-<main class="page-container">
-
-    <section class="confirmation-card">
-
-        <p class="demo-notice">
-            SIMULATED PAYMENT — NO MONEY TRANSFERRED
-        </p>
-
-        {% if reservation.status == "Confirmed" %}
-
-            <div class="confirmation-icon">✓</div>
-
-            <h1>Reservation Confirmed!</h1>
-
-            <p class="payment-success">
-                Simulated payment successful.
-                Your demo booking is confirmed.
-            </p>
-
-        {% elif payment and payment.outcome == "Failed" %}
-
-            <h1>Payment Unsuccessful</h1>
-
-            <p class="form-error">
-                The simulated payment failed.
-                Your reservation remains pending.
-            </p>
-
-        {% else %}
-
-            <h1>Payment Pending</h1>
-
-            <p>
-                No successful simulated payment
-                has been recorded yet.
-            </p>
-
-        {% endif %}
-
-        <div class="confirmation-details">
-
-            <h2>Booking Details</h2>
-
-            <p>
-                <strong>Booking:</strong>
-                #{{ reservation.id }}
-            </p>
-
-            <p>
-                <strong>Vehicle:</strong>
-                {{ reservation.make }}
-                {{ reservation.model }}
-            </p>
-
-            <p>
-                <strong>Total:</strong>
-                {{ reservation.total_cents | cad }}
-            </p>
-
-            <p>
-                <strong>Status:</strong>
-                {{ reservation.status }}
-            </p>
-
-        </div>
-
-        {% if reservation.status == "Pending" %}
-
-            <a
-                href="{{ url_for(
-                    'demo_checkout',
-                    token=reservation.access_token
-                ) }}"
-                class="primary-button"
-            >
-                Try Again
-            </a>
-
-        {% endif %}
-
-        <p>
-            <a href="{{ url_for('cars') }}">
-                Return to Vehicle Listings
-            </a>
-        </p>
-
-    </section>
-
+<main class="container result-page">
+  {{ steps(3 if reservation.status == 'Confirmed' else 2) }}
+  <section class="panel confirmation-card">
+    {% if reservation.status == 'Confirmed' %}<div class="result-symbol success">{{ icon('check',50) }}</div><p class="eyebrow">RESERVATION CONFIRMED</p><h1>You're all set, {{ first_name }}!</h1><p>Your simulated payment was successful. Your demo reservation is confirmed.</p>
+    {% elif reservation.status == 'Expired' %}<div class="result-symbol warn">{{ icon('clock',50) }}</div><h1>Your reservation hold expired.</h1><p>Search for new dates or choose an available vehicle.</p>
+    {% elif reservation.status == 'Cancelled' %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>Your pending reservation was released.</h1><p>No booking is confirmed and no money has been transferred.</p>
+    {% else %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>{{ 'Your payment was declined.' if payment and payment.outcome == 'Failed' else 'Your payment is pending.' }}</h1><p>Your reservation hasn't been confirmed yet. Retry the simulated payment without creating a new booking.</p>{% endif %}
+    {{ badge(reservation.status) }}
+    <div class="confirmation-summary">{{ photo(reservation) }}<div><h2>{{ reservation.make }} {{ reservation.model }}</h2><dl class="breakdown"><dt>Booking reference</dt><dd>#{{ reservation.id }}</dd><dt>Pickup</dt><dd>{{ reservation.pickup_date|date_label }}</dd><dt>Return</dt><dd>{{ reservation.return_date|date_label }}</dd><dt>Total</dt><dd>{{ reservation.total_cents|cad }}</dd></dl></div></div>
+    <div class="button-row">
+      {% if reservation.status == 'Pending' %}<a class="button button-primary" href="{{ url_for('demo_checkout', token=reservation.access_token) }}">Try again {{ icon('arrow') }}</a>{% else %}<a class="button button-primary" href="{{ url_for('auth.my_reservations') }}">My reservations {{ icon('arrow') }}</a>{% endif %}
+      <a class="button button-outline" href="{{ url_for('cars') }}">Browse vehicles</a>
+    </div><p class="muted small">Simulated payment only — no real money transferred.</p>
+  </section>
 </main>
-
 {% endblock %}

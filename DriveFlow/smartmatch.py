@@ -1,4 +1,4 @@
-"""Explainable, deterministic vehicle recommendations."""
+
 import re
 from datetime import date, timedelta
 
@@ -86,24 +86,16 @@ def search():
     }
     values = {key: request.args.get(key, default) for key, default in defaults.items()}
     context = dict(values=values, categories=CATEGORIES, priorities=PRIORITIES,
-                   today=date.today().isoformat())
-    if not request.args:
+                   today=date.today().isoformat(),
+                   detailed=request.args.get("view") == "details")
+    if not request.args or request.args.get("prefill") == "1":
         return render_template("smartmatch.html", **context)
     try:
         start, end, days, passengers, budget = validate_search(values)
     except ValueError as error:
         return render_template("smartmatch.html", error=str(error), **context), 400
 
-    # Use the same half-open date interval and blocking statuses as reservation creation.
-    with database.get_connection() as conn:
-        vehicles = conn.execute("""
-            SELECT cars.*, EXISTS (
-                SELECT 1 FROM reservations r WHERE r.car_id = cars.id
-                AND r.status IN ('Pending', 'Confirmed')
-                AND r.pickup_date < ? AND r.return_date > ?
-            ) AS date_conflict
-            FROM cars
-        """, (end.isoformat(), start.isoformat())).fetchall()
+    vehicles = database.get_catalogue_vehicles(start.isoformat(), end.isoformat())
     matches, rejected = rank_vehicles(
         vehicles, days, passengers, budget, values["category"], values["priority"]
     )
