@@ -164,4 +164,6 @@ The page shows the offer count before filtering and puts exact matches first.
 If there is no exact match, it can show comparable categories from other makes
 as references. Only exact model quotes without an “or similar” label contribute
 to the suggested daily rate: the median of the lowest exact total per supplier,
-divided by the rental days. Searching never applies a price change.
+divided by the rental days. Review the old and new rates, then select **Apply
+suggested rate** to update the vehicle's catalogue price. The preview expires
+after five minutes. Existing bookings keep their totals.

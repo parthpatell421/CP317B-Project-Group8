@@ -47,7 +47,7 @@
     </section>
     <section class="panel padded">
       <h2>Live competitor search · ReefAPI</h2>
-      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. This search does not change DriveFlow’s prices.</p>
+      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. Search first, then choose whether to apply an exact-model suggestion.</p>
       <details>
         <summary>How to set up live search</summary>
         <ol>
@@ -92,7 +92,18 @@
       {% if report.suggested_daily is not none %}
         <p><strong>Suggested daily rate: {{ report.suggested_daily|cad }}</strong>
           · Median reported total from {{ report.exact_count }} same-model supplier quote(s), divided by {{ report.days }} rental day(s).
-          Reference only: fees may be included in the quote. Review before editing inventory.</p>
+          Fees may be included in the quote. Review before applying.</p>
+        {% if live_quote_token %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="car_id" value="{{ live_car.id }}">
+          <input type="hidden" name="preview_token" value="{{ live_quote_token }}">
+          <p>DriveFlow daily rate: <strong>{{ live_car.daily_price_cents|cad }}</strong> → <strong>{{ report.suggested_daily|cad }}</strong></p>
+          <button class="button button-primary" name="action" value="apply_live">Apply suggested rate</button>
+        </form>
+        {% elif report.suggested_daily == live_car.daily_price_cents %}
+        <p>This already matches your current daily rate.</p>
+        {% endif %}
       {% else %}<p>No exact-model quote was returned, so there’s no suggested rate.</p>{% endif %}
       {% else %}<p>The provider returned no offers for Waterloo on these dates. Try different dates.</p>{% endif %}
       {% endif %}

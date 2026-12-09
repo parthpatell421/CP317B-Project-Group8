@@ -34,6 +34,7 @@ from database import (
     get_latest_simulated_payment
 )
 
+from secrets import token_urlsafe
 from time import time
 from price_import import live_market_report, check_rent_trip_rates, suggest_rent_trip_rates, RENT_TRIP_LOCATIONS, rent_trip_url
 from database import apply_rate_import
@@ -375,21 +376,24 @@ def admin_prices():
     error = None
     if request.method == "POST":
         try:
-            if request.form.get("action") == "apply":
-                saved = session.pop("price_preview", None)
-                if not saved or not saved.get("selection_required") or saved["expires"] < time():
+            action = request.form.get("action")
+            if action in ("apply", "apply_live"):
+                saved = session.get("price_preview")
+                source = "reefapi" if action == "apply_live" else "rent_trip"
+                if not saved or saved.get("source") != source or saved["expires"] < time():
                     raise ValueError("Preview the rates again before applying them.")
-                changes = saved["changes"]
-                if saved.get("selection_required"):
-                    chosen = set(request.form.getlist("car_id"))
-                    changes = [change for change in changes if str(change["id"]) in chosen]
-                    if not changes:
-                        session["price_preview"] = saved
-                        raise ValueError("Select at least one suggestion. Reopen the Rent-Trip preview to review your choices.")
+                # Tie the live Apply button to the exact quote the admin reviewed.
+                if source == "reefapi" and request.form.get("preview_token") != saved["token"]:
+                    raise ValueError("This price preview is out of date. Search for live rates again.")
+                chosen = set(request.form.getlist("car_id"))
+                changes = [change for change in saved["changes"] if str(change["id"]) in chosen]
+                if not changes:
+                    raise ValueError("No previewed rate was selected. Preview the rates again.")
+                session.pop("price_preview", None)
                 apply_rate_import(changes)
                 return redirect(url_for("admin_prices", updated=len(changes)))
             session.pop("price_preview", None)
-            if request.form.get("action") == "rent_trip_posted":
+            if action == "rent_trip_posted":
                 location = request.form.get("rent_trip_location", "")
                 rates = check_rent_trip_rates(location)
                 suggestions = suggest_rent_trip_rates(get_all_cars(), rates)
@@ -397,13 +401,13 @@ def admin_prices():
                     raise ValueError("Too many matching price changes to preview at once.")
                 if suggestions:
                     session["price_preview"] = {
-                        "expires": time() + 300, "selection_required": True,
+                        "expires": time() + 300, "source": "rent_trip",
                         "changes": [{key: row[key] for key in ("id", "old", "new")} for row in suggestions],
                     }
                 return render_template("admin_prices.html", rent_trip_rates=rates,
                                        rent_trip_suggestions=suggestions,
                                        rent_trip_source=rent_trip_url(location), live_cars=get_all_cars())
-            if request.form.get("action") == "live_market":
+            if action == "live_market":
                 car = get_car(request.form.get("live_car_id", type=int))
                 if car is None or not car["available"]:
                     raise ValueError("Choose an active DriveFlow vehicle.")
@@ -412,7 +416,17 @@ def admin_prices():
                 if any(row["id"] == car["id"] and row["date_conflict"] for row in matches):
                     raise ValueError("That DriveFlow vehicle is already booked for the selected dates.")
                 report = live_market_report(pickup, returned, car["category"], car)
+                quote_token = None
+                suggested = report["suggested_daily"]
+                current = car["daily_price_cents"]
+                if report.get("exact_count", 0) and suggested and suggested != current:
+                    quote_token = token_urlsafe(16)
+                    session["price_preview"] = {
+                        "expires": time() + 300, "source": "reefapi", "token": quote_token,
+                        "changes": [{"id": car["id"], "old": current, "new": suggested}],
+                    }
                 return render_template("admin_prices.html", report=report,
+                                       live_car=car, live_quote_token=quote_token,
                                        live_cars=get_all_cars())
             abort(400)
         except ValueError as problem:

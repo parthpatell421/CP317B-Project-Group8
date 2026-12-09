@@ -337,7 +337,49 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertIn(b"Toyota RAV4", response.data)
         self.assertNotIn(b"Nissan Rogue", response.data)
         self.assertIn(b"no suggested rate", response.data)
+        self.assertNotIn(b'value="apply_live"', response.data)
         self.assertIn(b"Waterloo, Ontario", response.data)
+
+    def test_reefapi_apply_updates_only_the_reviewed_catalogue_rate(self):
+        from auth import create_user
+        from price_import import compare_live_vehicle
+
+        self.register_customer()
+        _, booking_token = database.create_reservation(
+            3, 1, self.form["pickup_date"], self.form["return_date"],
+        )
+        booked_total = database.get_reservation_by_token(booking_token)["total_cents"]
+        self.post("/logout", {})
+        create_user("Staff", "apply-live@example.test", "staff-pass", role="admin")
+        self.post("/login", {"email": "apply-live@example.test", "password": "staff-pass"})
+
+        start = date.fromisoformat(self.form["return_date"]) + timedelta(days=1)
+        end = start + timedelta(days=2)
+        car = database.get_car(3)
+        other_rate = database.get_car(2)["daily_price_cents"]
+        report = compare_live_vehicle([
+            {"supplier": {"name": "Example"}, "price": {"currency": "CAD", "amount": 200},
+             "vehicle": {"name": f"{car['make']} {car['model']}", "category": car["category"]}},
+        ], car, start, end)
+        with patch("app.live_market_report", return_value=report):
+            preview = self.post("/admin/prices", {
+                "action": "live_market", "live_car_id": "3",
+                "pickup": start.isoformat(), "return": end.isoformat(),
+            })
+        self.assertIn(b"Apply suggested rate", preview.data)
+        self.assertEqual(database.get_car(3)["daily_price_cents"], car["daily_price_cents"])
+        with self.client.session_transaction() as state:
+            token = state["price_preview"]["token"]
+        apply = {"action": "apply_live", "car_id": "3", "preview_token": token}
+        self.assertEqual(self.post("/admin/prices", {**apply, "preview_token": "stale"}).status_code, 400)
+        self.assertEqual(self.post("/admin/prices", {**apply, "car_id": "2"}).status_code, 400)
+        result = self.post("/admin/prices", {**apply, "new": "1"})
+        self.assertEqual(result.status_code, 302)
+        self.assertIn(b"Updated 1 vehicle rate.", self.client.get(result.location).data)
+        self.assertEqual(database.get_car(3)["daily_price_cents"], 10000)
+        self.assertEqual(database.get_car(2)["daily_price_cents"], other_rate)
+        self.assertEqual(database.get_reservation_by_token(booking_token)["total_cents"], booked_total)
+        self.assertEqual(self.post("/admin/prices", apply).status_code, 400)
 
     def test_guests_cannot_book(self):
         self.assertEqual(self.post("/reserve/1", self.form).status_code, 302)
