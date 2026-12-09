@@ -13,7 +13,7 @@ from flask import (
     redirect,
     url_for,
     abort,
-    g
+    g, session
 )
 
 
@@ -34,6 +34,9 @@ from database import (
     get_latest_simulated_payment
 )
 
+from time import time
+from price_import import live_market_report, check_rent_trip_rates, suggest_rent_trip_rates, RENT_TRIP_LOCATIONS, rent_trip_url
+from database import apply_rate_import
 from promotion import checkout_offers
 from auth import init_auth, owned_reservation
 from smartmatch import smartmatch
@@ -58,7 +61,7 @@ def presentation_context():
     name = user["name"].strip() if user else ""
     return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
                 initials="".join(part[0].upper() for part in name.split()[:2]),
-                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer)
+                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer, rent_trip_locations=RENT_TRIP_LOCATIONS)
 
 
 @app.template_filter("date_label")
@@ -365,6 +368,59 @@ def admin_offer_availability(offer_id):
     if not set_staff_offer_active(offer_id, int(active)):
         abort(404)
     return redirect(url_for("admin_offers"))
+
+
+@app.route("/admin/prices", methods=["GET", "POST"])
+def admin_prices():
+    error = None
+    if request.method == "POST":
+        try:
+            if request.form.get("action") == "apply":
+                saved = session.pop("price_preview", None)
+                if not saved or not saved.get("selection_required") or saved["expires"] < time():
+                    raise ValueError("Preview the rates again before applying them.")
+                changes = saved["changes"]
+                if saved.get("selection_required"):
+                    chosen = set(request.form.getlist("car_id"))
+                    changes = [change for change in changes if str(change["id"]) in chosen]
+                    if not changes:
+                        session["price_preview"] = saved
+                        raise ValueError("Select at least one suggestion. Reopen the Rent-Trip preview to review your choices.")
+                apply_rate_import(changes)
+                return redirect(url_for("admin_prices", updated=len(changes)))
+            session.pop("price_preview", None)
+            if request.form.get("action") == "rent_trip_posted":
+                location = request.form.get("rent_trip_location", "")
+                rates = check_rent_trip_rates(location)
+                suggestions = suggest_rent_trip_rates(get_all_cars(), rates)
+                if len(suggestions) > 50:
+                    raise ValueError("Too many matching price changes to preview at once.")
+                if suggestions:
+                    session["price_preview"] = {
+                        "expires": time() + 300, "selection_required": True,
+                        "changes": [{key: row[key] for key in ("id", "old", "new")} for row in suggestions],
+                    }
+                return render_template("admin_prices.html", rent_trip_rates=rates,
+                                       rent_trip_suggestions=suggestions,
+                                       rent_trip_source=rent_trip_url(location), live_cars=get_all_cars())
+            if request.form.get("action") == "live_market":
+                car = get_car(request.form.get("live_car_id", type=int))
+                if car is None or not car["available"]:
+                    raise ValueError("Choose an active DriveFlow vehicle.")
+                pickup, returned = request.form.get("pickup", ""), request.form.get("return", "")
+                matches = get_catalogue_vehicles(pickup, returned)
+                if any(row["id"] == car["id"] and row["date_conflict"] for row in matches):
+                    raise ValueError("That DriveFlow vehicle is already booked for the selected dates.")
+                report = live_market_report(pickup, returned, car["category"], car)
+                return render_template("admin_prices.html", report=report,
+                                       live_cars=get_all_cars())
+            abort(400)
+        except ValueError as problem:
+            error = str(problem)
+    return render_template("admin_prices.html", error=error,
+                           updated=request.args.get("updated", type=int),
+                           live_cars=get_all_cars()), 400 if error else 200
+
 
 
 @app.get("/my-coupons")

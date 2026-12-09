@@ -147,3 +147,21 @@ Administrators can use **Manage offers** in their account menu to publish a
 named percentage discount or pause and resume an existing offer. Active
 offers appear automatically in **My Coupons**. Each customer can use each
 offer once after the welcome rental, and only a successful payment redeems it.
+
+## Price tools
+
+Under **Import prices**, check Rent-Trip’s advertised daily rates by location.
+Review and select the rate changes to apply; existing bookings keep their totals.
+
+### Live Waterloo search
+
+Set `DRIVEFLOW_REEF_API_KEY` in the server environment using an authorized
+ReefAPI account. Restart the app, sign in as an administrator and open
+**Import prices → Search live rates**. Choose dates and a DriveFlow vehicle. The
+search requests Waterloo, Ontario, with city rather than airport preference,
+10 a.m. local pickup and return, and CAD quotes for a Canadian resident aged 35.
+The page shows the offer count before filtering and puts exact matches first.
+If there is no exact match, it can show comparable categories from other makes
+as references. Only exact model quotes without an “or similar” label contribute
+to the suggested daily rate: the median of the lowest exact total per supplier,
+divided by the rental days. Searching never applies a price change.

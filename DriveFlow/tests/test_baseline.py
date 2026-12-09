@@ -287,6 +287,58 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertEqual(self.post(f"/demo-checkout/{second}/submit", {"outcome": "Success"}).status_code, 302)
         self.assertNotIn(b"Weekend", self.client.get("/my-coupons").data)
 
+    def test_staff_rate_import_requires_review_and_preserves_existing_quotes(self):
+        from auth import create_user
+        with patch("app.check_rent_trip_rates", return_value=[("Porsche Cayenne", "SUV", 46000)]):
+            self.assertEqual(self.client.get("/admin/prices").status_code, 302)
+            self.register_customer()
+            self.assertEqual(self.client.get("/admin/prices").status_code, 403)
+            old = database.get_car(2)["daily_price_cents"]
+            booking_id, token = database.create_reservation(
+                2, 1, self.form["pickup_date"], self.form["return_date"],
+            )
+            quoted = database.get_reservation_by_token(token)["total_cents"]
+            self.post("/logout", {})
+            create_user("Staff", "rates@example.test", "staff-pass", role="admin")
+            self.post("/login", {"email": "rates@example.test", "password": "staff-pass"})
+            self.assertEqual(self.post("/admin/prices", {"action": "apply"}).status_code, 400)
+            self.assertNotIn(b"Preview sample rates", self.client.get("/admin/prices").data)
+            preview = self.post("/admin/prices", {"action": "rent_trip_posted"})
+            self.assertIn(b"Suggested DriveFlow daily rates", preview.data)
+            self.assertEqual(database.get_car(2)["daily_price_cents"], old)
+            self.assertEqual(self.post("/admin/prices", {"action": "apply", "car_id": "2"}).status_code, 302)
+            self.assertEqual(database.get_car(2)["daily_price_cents"], 46000)
+            self.assertEqual(database.get_reservation_by_token(token)["total_cents"], quoted)
+
+    def test_live_price_results_preserve_selected_vehicle(self):
+        from auth import create_user
+        create_user("Staff", "live@example.test", "staff-pass", role="admin")
+        self.post("/login", {"email": "live@example.test", "password": "staff-pass"})
+        from datetime import date
+        from price_import import compare_live_vehicle
+
+        pickup, returned = self.form["pickup_date"], self.form["return_date"]
+        offers = [
+            {"supplier": {"name": "Rental A"}, "price": {"currency": "CAD", "amount": 180},
+             "vehicle": {"name": "Toyota RAV4", "category": "Compact SUV"}},
+            {"supplier": {"name": "Rental B"}, "price": {"currency": "USD", "amount": 100},
+             "vehicle": {"name": "Nissan Rogue", "category": "SUV"}},
+        ]
+        report = compare_live_vehicle(offers, database.get_car(1),
+                                      date.fromisoformat(pickup), date.fromisoformat(returned))
+        with patch("app.live_market_report", return_value=report):
+            response = self.post("/admin/prices", {
+                "action": "live_market", "live_car_id": "1",
+                "pickup": pickup, "return": returned,
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'<option value="1" selected>', response.data)
+        self.assertIn(b"returned <strong>2</strong> offer(s)", response.data)
+        self.assertIn(b"Toyota RAV4", response.data)
+        self.assertNotIn(b"Nissan Rogue", response.data)
+        self.assertIn(b"no suggested rate", response.data)
+        self.assertIn(b"Waterloo, Ontario", response.data)
+
     def test_guests_cannot_book(self):
         self.assertEqual(self.post("/reserve/1", self.form).status_code, 302)
         self.assertEqual(len(database.get_all_reservations()), 0)

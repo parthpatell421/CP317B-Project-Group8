@@ -544,3 +544,16 @@ def create_staff_offer(name, percent):
 def set_staff_offer_active(offer_id, active):
     with get_connection() as conn:
         return conn.execute("UPDATE staff_offers SET active = ? WHERE id = ?", (active, offer_id)).rowcount == 1
+
+
+def apply_rate_import(changes):
+    with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        # If a rate changed since the preview, roll back the whole batch.
+        for change in changes:
+            updated = conn.execute("""
+                UPDATE cars SET daily_price_cents = ?
+                WHERE id = ? AND daily_price_cents = ?
+            """, (change["new"], change["id"], change["old"]))
+            if updated.rowcount != 1:
+                raise ValueError("Vehicle rates changed after the preview. Preview the prices again.")
