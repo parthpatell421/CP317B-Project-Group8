@@ -19,6 +19,9 @@ class SmartMatchTests(unittest.TestCase):
         db_patch.start()
         self.addCleanup(db_patch.stop)
         database.initialize_database()
+        # Keep ranking scenarios tied to the four-vehicle test fleet.
+        with database.get_connection() as conn:
+            conn.execute("DELETE FROM cars WHERE id > 4")
         from app import app
         self.client = app.test_client()
         self.start = date.today() + timedelta(days=7)

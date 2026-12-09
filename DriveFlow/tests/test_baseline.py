@@ -65,6 +65,16 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         return response.headers["Location"].rsplit("/", 1)[-1]
 
+    def test_comparison_vehicles_are_seeded_once(self):
+        cars = database.get_all_cars()
+        corolla = next(car for car in cars if (car["make"], car["model"]) == ("Toyota", "Corolla"))
+        self.assertEqual((corolla["category"], corolla["seats"]), ("Sedan", 5))
+        with database.get_connection() as conn:
+            conn.execute("UPDATE cars SET daily_price_cents = 12300 WHERE id = ?", (corolla["id"],))
+        database.initialize_database()
+        self.assertEqual(len(database.get_all_cars()), len(cars))
+        self.assertEqual(database.get_car(corolla["id"])["daily_price_cents"], 12300)
+
     def test_public_pages(self):
         for path in ("/", "/cars", "/cars?category=SUV"):
             with self.subTest(path=path):
@@ -364,7 +374,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertIn(b'<option value="1" selected>', response.data)
         self.assertIn(b"returned <strong>4</strong> offer(s)", response.data)
         self.assertIn(b"Toyota RAV4", response.data)
-        self.assertNotIn(b"Nissan Rogue", response.data)
+        self.assertNotIn(b"Rental B", response.data)
         self.assertIn(b"Comparable category (no exact model found)", response.data)
         self.assertIn(b'value="apply_live"', response.data)
         self.assertIn(b"Waterloo, Ontario", response.data)

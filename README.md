@@ -42,7 +42,10 @@ The database file is not uploaded to GitHub.
 Running the application initializes the database and
 creates the example vehicle records automatically.
 
-Each developer has their own local database.
+Each developer has their own local database. The demo fleet includes models
+listed by DiscoverCars in the Toronto area. These use editable sample rates,
+and existing cars with the same make and model are kept. A provider listing
+marked “or similar” still does not count as an exact model quote.
 
 ## Project Structure
 

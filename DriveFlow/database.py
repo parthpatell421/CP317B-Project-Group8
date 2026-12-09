@@ -153,6 +153,30 @@ def initialize_database():
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             """, sample_cars)
 
+        # Add the Toronto comparison fleet once, even for an existing demo database.
+        conn.execute("CREATE TABLE IF NOT EXISTS fleet_seed_history (name TEXT PRIMARY KEY)")
+        if conn.execute(
+            "INSERT OR IGNORE INTO fleet_seed_history (name) VALUES (?)",
+            ("toronto-comparison-fleet",),
+        ).rowcount:
+            # Names follow DiscoverCars listings. Rates are editable DriveFlow demo prices.
+            comparison_cars = [
+                ("Toyota", "Corolla", "Sedan", 5, 7900),
+                ("Nissan", "Versa", "Sedan", 5, 6900),
+                ("Kia", "Seltos", "SUV", 5, 8900),
+                ("Nissan", "Rogue", "SUV", 5, 9900),
+                ("Kia", "Carnival", "Minivan", 7, 12900),
+            ]
+            for make, model, category, seats, rate in comparison_cars:
+                conn.execute("""
+                    INSERT INTO cars (make, model, category, seats, daily_price_cents)
+                    SELECT ?, ?, ?, ?, ?
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM cars
+                        WHERE trim(make) = ? COLLATE NOCASE AND trim(model) = ? COLLATE NOCASE
+                    )
+                """, (make, model, category, seats, rate, make, model))
+
 
 def get_all_cars(category=None):
     with get_connection() as conn:
