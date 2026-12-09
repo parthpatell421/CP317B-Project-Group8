@@ -166,9 +166,9 @@ are also available.
 Searches request 10 a.m. local pickup and return and CAD quotes for a Canadian
 resident aged 35.
 The page shows the offer count before filtering and puts exact matches first.
-The suggestion uses exact models when available. If none are found, it uses
-quotes in a comparable category, which can include other makes and models.
-Listings marked “or similar” do not count as exact models. In either case,
+The suggestion uses exact models when available. If none are found, it prefers
+the same make in a comparable category, then comparable cars from other makes.
+Listings marked “or similar” do not count as exact models. At each tier,
 the suggested daily rate is the median of the lowest qualifying total per
 supplier, divided by rental days. Review the old and new rates, then select
 **Apply suggested rate** to update the vehicle's catalogue price. The preview

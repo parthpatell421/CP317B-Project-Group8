@@ -149,14 +149,16 @@ def compare_live_vehicle(offers, car, start, end, location=DEFAULT_LIVE_LOCATION
                 continue
             if key not in group or cents < group[key][2]:
                 group[key] = quote
-    # Use one quote per supplier so extra listings from one company do not skew the median.
+    # Prefer closer matches before taking the median of one quote per supplier.
     if exact:
         pricing_quotes = exact
+        pricing_tier = "Exact model"
+    elif same_make:
+        pricing_quotes = same_make
+        pricing_tier = "Same make and category"
     else:
-        pricing_quotes = same_make.copy()
-        for supplier, quote in alternatives.items():
-            if supplier not in pricing_quotes or quote[2] < pricing_quotes[supplier][2]:
-                pricing_quotes[supplier] = quote
+        pricing_quotes = alternatives
+        pricing_tier = "Comparable category (no exact model found)"
     suggestion = (
         (median_cents([q[2] for q in pricing_quotes.values()]) + days // 2) // days
         if pricing_quotes else None
@@ -168,7 +170,7 @@ def compare_live_vehicle(offers, car, start, end, location=DEFAULT_LIVE_LOCATION
             "offer_count": len(offers),
             "alternatives": sorted(alternatives.values(), key=lambda quote: quote[2])[:10] if not exact else [],
             "suggested_daily": suggestion, "exact_count": len(exact),
-            "pricing_count": len(pricing_quotes)}
+            "pricing_count": len(pricing_quotes), "pricing_tier": pricing_tier}
 
 
 class QuotePageText(HTMLParser):

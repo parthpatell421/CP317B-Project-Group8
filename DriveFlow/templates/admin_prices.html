@@ -85,7 +85,7 @@
       {% if report.offer_count %}
       <p>CAD quotes for the selected dates. Exact models are shown first. Check fees and any “or similar” terms before comparing totals.</p>
       <ul>{% for supplier, vehicle, total, exact in report.quotes %}
-        <li>{{ supplier }} · {{ vehicle }} · {{ total|cad }} · {{ 'Same model listed' if exact else 'Same make only' }}</li>
+        <li>{{ supplier }} · {{ vehicle }} · {{ total|cad }} · {{ 'Same model listed' if exact else 'Same make and category' }}</li>
       {% else %}<li>No same-make quotes were returned for these dates.</li>{% endfor %}</ul>
       {% if report.alternatives %}
       <h4>Comparable category · other makes</h4>
@@ -98,9 +98,10 @@
       {% endif %}
       {% if report.suggested_daily is not none %}
         <p><strong>Suggested daily rate: {{ report.suggested_daily|cad }}</strong>
-          · {% if report.exact_count %}Exact model{% else %}Comparable category (no exact model found){% endif %}</p>
+          · {{ report.pricing_tier }}</p>
         <p>Median of the lowest qualifying total per supplier ({{ report.pricing_count }} suppliers), divided by {{ report.days }} rental day(s).
-          {% if not report.exact_count %}This rate can include other makes and models.{% endif %}
+          {% if report.pricing_tier == "Same make and category" %}This rate uses different models from the same brand.
+          {% elif not report.exact_count %}This rate uses other makes and models.{% endif %}
           Rates vary by pickup location and may include fees. Review before applying.</p>
         {% if live_quote_token %}
         <form method="post">

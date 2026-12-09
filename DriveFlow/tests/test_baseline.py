@@ -387,6 +387,28 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertEqual(applied.status_code, 302)
         self.assertEqual(database.get_car(1)["daily_price_cents"], 10000)
 
+    def test_reefapi_prefers_same_make_over_cheaper_category_quotes(self):
+        from price_import import compare_live_vehicle
+
+        car = database.get_car(1)
+        quotes = [
+            ("Enterprise", "Mercedes-Benz GLC-Class", "117.43"),
+            ("National", "Mercedes-Benz GLC-Class", "146.70"),
+            ("Swift", "Mercedes-Benz GLB Class", "173.34"),
+            ("Alamo", "Mercedes-Benz GLC-Class", "175.99"),
+            ("Enterprise", "Hyundai Venue", "37.78"),
+        ]
+        offers = [
+            {"supplier": {"name": supplier}, "price": {"currency": "CAD", "amount": amount},
+             "vehicle": {"name": name, "category": "SUV"}}
+            for supplier, name, amount in quotes
+        ]
+        start = date.today() + timedelta(days=1)
+        report = compare_live_vehicle(offers, car, start, start + timedelta(days=1))
+        self.assertEqual(report["pricing_tier"], "Same make and category")
+        self.assertEqual(report["pricing_count"], 4)
+        self.assertEqual(report["suggested_daily"], 16002)
+
     def test_reefapi_apply_updates_only_the_reviewed_catalogue_rate(self):
         from auth import create_user
         from price_import import compare_live_vehicle
