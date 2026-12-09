@@ -339,7 +339,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
                     self.assertEqual(body["query"], query)
                     self.assertEqual(body["prefer_airport"], airport)
                     self.assertEqual(report["offer_count"], 0)
-                with self.assertRaisesRegex(ValueError, "valid pickup location"):
+                with self.assertRaisesRegex(ValueError, "valid competitor search location"):
                     live_market_report(*dates, car["category"], car, "invalid")
                 self.assertEqual(opener.return_value.open.call_count, 2)
 

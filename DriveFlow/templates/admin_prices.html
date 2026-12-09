@@ -57,10 +57,10 @@
           <li>Choose dates and a DriveFlow vehicle. Exact matches appear first, with comparable cars shown when there is no exact match.</li>
         </ol>
       </details>
-      <p>Pickup and return are both at 10 a.m. local time.</p>
+      <p>Competitor quotes use 10 a.m. local pickup and return. This search does not affect customer delivery.</p>
       <form class="admin-form" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="field">Pickup location
+        <label class="field">Competitor search location
           <select name="live_location" required>
           {% for value, label in live_locations.items() %}
             <option value="{{ value }}" {% if value == request.form.get('live_location', default_live_location) %}selected{% endif %}>{{ label }}</option>

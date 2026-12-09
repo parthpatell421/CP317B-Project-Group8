@@ -30,7 +30,7 @@ def live_market_report(pickup, returned, category, car, location=DEFAULT_LIVE_LO
     from urllib.request import Request
 
     if location not in LIVE_LOCATIONS:
-        raise ValueError("Choose a valid pickup location.")
+        raise ValueError("Choose a valid competitor search location.")
     airport = location == "pearson"
     label = LIVE_LOCATIONS[location]
     query = label if airport else f"{label}, Ontario, Canada"
