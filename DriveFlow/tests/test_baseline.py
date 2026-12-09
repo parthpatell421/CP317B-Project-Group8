@@ -310,6 +310,29 @@ class DriveFlowBaselineTests(unittest.TestCase):
             self.assertEqual(database.get_car(2)["daily_price_cents"], 46000)
             self.assertEqual(database.get_reservation_by_token(token)["total_cents"], quoted)
 
+    def test_reefapi_distinguishes_toronto_city_and_pearson(self):
+        import json
+        from io import BytesIO
+        from price_import import live_market_report
+
+        car = database.get_car(1)
+        dates = self.form["pickup_date"], self.form["return_date"]
+        with patch.dict("os.environ", {"DRIVEFLOW_REEF_API_KEY": "test-key"}):
+            with patch("price_import.build_opener") as opener:
+                for location, query, airport in (
+                    ((), "Toronto, Ontario, Canada", False),
+                    (("pearson",), "Toronto Pearson Airport (YYZ)", True),
+                ):
+                    opener.return_value.open.return_value = BytesIO(b'{"data":{"offers":[]}}')
+                    report = live_market_report(*dates, car["category"], car, *location)
+                    body = json.loads(opener.return_value.open.call_args.args[0].data)
+                    self.assertEqual(body["query"], query)
+                    self.assertEqual(body["prefer_airport"], airport)
+                    self.assertEqual(report["offer_count"], 0)
+                with self.assertRaisesRegex(ValueError, "valid pickup location"):
+                    live_market_report(*dates, car["category"], car, "invalid")
+                self.assertEqual(opener.return_value.open.call_count, 2)
+
     def test_live_category_price_can_be_reviewed_and_applied(self):
         from auth import create_user
         create_user("Staff", "live@example.test", "staff-pass", role="admin")
@@ -329,13 +352,15 @@ class DriveFlowBaselineTests(unittest.TestCase):
              "vehicle": {"name": "Hyundai Tucson", "category": "SUV"}},
         ]
         report = compare_live_vehicle(offers, database.get_car(1),
-                                      date.fromisoformat(pickup), date.fromisoformat(returned))
-        with patch("app.live_market_report", return_value=report):
+                                      date.fromisoformat(pickup), date.fromisoformat(returned), "waterloo")
+        with patch("app.live_market_report", return_value=report) as lookup:
             response = self.post("/admin/prices", {
                 "action": "live_market", "live_car_id": "1",
-                "pickup": pickup, "return": returned,
+                "pickup": pickup, "return": returned, "live_location": "waterloo",
             })
+        self.assertEqual(lookup.call_args.args[-1], "waterloo")
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'<option value="waterloo" selected>', response.data)
         self.assertIn(b'<option value="1" selected>', response.data)
         self.assertIn(b"returned <strong>4</strong> offer(s)", response.data)
         self.assertIn(b"Toyota RAV4", response.data)

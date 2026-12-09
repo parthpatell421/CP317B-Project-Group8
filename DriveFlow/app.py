@@ -36,7 +36,10 @@ from database import (
 
 from secrets import token_urlsafe
 from time import time
-from price_import import live_market_report, check_rent_trip_rates, suggest_rent_trip_rates, RENT_TRIP_LOCATIONS, rent_trip_url
+from price_import import (
+    DEFAULT_LIVE_LOCATION, LIVE_LOCATIONS, RENT_TRIP_LOCATIONS,
+    check_rent_trip_rates, live_market_report, rent_trip_url, suggest_rent_trip_rates,
+)
 from database import apply_rate_import
 from promotion import checkout_offers
 from auth import init_auth, owned_reservation
@@ -62,7 +65,8 @@ def presentation_context():
     name = user["name"].strip() if user else ""
     return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
                 initials="".join(part[0].upper() for part in name.split()[:2]),
-                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer, rent_trip_locations=RENT_TRIP_LOCATIONS)
+                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer, rent_trip_locations=RENT_TRIP_LOCATIONS,
+                live_locations=LIVE_LOCATIONS, default_live_location=DEFAULT_LIVE_LOCATION)
 
 
 @app.template_filter("date_label")
@@ -415,7 +419,8 @@ def admin_prices():
                 matches = get_catalogue_vehicles(pickup, returned)
                 if any(row["id"] == car["id"] and row["date_conflict"] for row in matches):
                     raise ValueError("That DriveFlow vehicle is already booked for the selected dates.")
-                report = live_market_report(pickup, returned, car["category"], car)
+                location = request.form.get("live_location", DEFAULT_LIVE_LOCATION)
+                report = live_market_report(pickup, returned, car["category"], car, location)
                 quote_token = None
                 suggested = report["suggested_daily"]
                 current = car["daily_price_cents"]

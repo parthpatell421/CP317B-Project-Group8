@@ -4,17 +4,36 @@ import re
 from html.parser import HTMLParser
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+# Keep city searches separate from the Toronto Pearson airport search.
+DEFAULT_LIVE_LOCATION = "toronto"
+LIVE_LOCATIONS = {
+    "toronto": "Toronto",
+    "pearson": "Toronto Pearson Airport (YYZ)",
+    "waterloo": "Waterloo",
+    "mississauga": "Mississauga",
+    "hamilton": "Hamilton",
+    "london": "London",
+    "ottawa": "Ottawa",
+}
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
 
-def live_market_report(pickup, returned, category, car):
-    """Search the provider for comparable Waterloo quotes without changing our rates."""
+def live_market_report(pickup, returned, category, car, location=DEFAULT_LIVE_LOCATION):
+    """Search a supported Ontario market without changing our rates."""
     from datetime import date
     from decimal import Decimal
     import json
     from urllib.request import Request
+
+    if location not in LIVE_LOCATIONS:
+        raise ValueError("Choose a valid pickup location.")
+    airport = location == "pearson"
+    label = LIVE_LOCATIONS[location]
+    query = label if airport else f"{label}, Ontario, Canada"
 
     if not re.fullmatch(r"[\w /-]{1,40}", category):
         raise ValueError("Enter a vehicle category such as SUV.")
@@ -31,7 +50,7 @@ def live_market_report(pickup, returned, category, car):
     request = Request(
         "https://api.reefapi.com/discovercars/v1/cars/search",
         data=json.dumps({
-            "query": "Waterloo, Ontario, Canada", "prefer_airport": False,
+            "query": query, "prefer_airport": airport,
             "pickup_date": start.isoformat(), "dropoff_date": end.isoformat(),
             "pickup_time": "10:00", "dropoff_time": "10:00",
             "currency": "CAD", "residence_country": "CA", "driver_age": 35,
@@ -43,7 +62,7 @@ def live_market_report(pickup, returned, category, car):
         with build_opener(NoRedirect()).open(request, timeout=20) as response:
             raw = response.read(8_000_001)
         if len(raw) > 8_000_000:
-            raise ValueError("The provider response was too large. Try a narrower category.")
+            raise ValueError("The provider response was too large. Try a different location or different dates.")
         payload = json.loads(raw, parse_float=Decimal)
     except (OSError, UnicodeError, json.JSONDecodeError):
         raise ValueError("Live search failed. Check the provider key or try again later.") from None
@@ -51,7 +70,7 @@ def live_market_report(pickup, returned, category, car):
     if not isinstance(data, dict) or not isinstance(data.get("offers"), list):
         raise ValueError("The provider did not return a usable offer list.")
 
-    return compare_live_vehicle(data["offers"], car, start, end)
+    return compare_live_vehicle(data["offers"], car, start, end, location)
 
 
 def vehicle_words(value):
@@ -84,7 +103,7 @@ def comparable_category(category, provider_category):
     return bool(local) and local <= remote
 
 
-def compare_live_vehicle(offers, car, start, end):
+def compare_live_vehicle(offers, car, start, end, location=DEFAULT_LIVE_LOCATION):
     """Group CAD quotes by match quality and retain the raw offer count."""
     from decimal import Decimal, InvalidOperation
 
@@ -145,7 +164,7 @@ def compare_live_vehicle(offers, car, start, end):
         (median_cents([q[2] for q in pricing_quotes.values()]) + days // 2) // days
         if pricing_quotes else None
     )
-    return {"location": "Waterloo, Ontario", "pickup": start.isoformat(),
+    return {"location": f"{LIVE_LOCATIONS[location]}, Ontario", "pickup": start.isoformat(),
             "return": end.isoformat(), "category": car["category"], "days": days,
             "vehicle": f"{car['make']} {car['model']}", "base_total": car["daily_price_cents"] * days,
             "quotes": sorted({**same_make, **exact}.values(), key=lambda quote: (not quote[3], quote[2])),

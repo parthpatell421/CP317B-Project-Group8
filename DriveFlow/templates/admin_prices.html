@@ -47,7 +47,7 @@
     </section>
     <section class="panel padded">
       <h2>Live competitor search · ReefAPI</h2>
-      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. Search first, then choose whether to apply a suggested rate.</p>
+      <p>Search date-specific quotes in Ontario across rental brands. Requires a ReefAPI key configured on the server. Search first, then choose whether to apply a suggested rate.</p>
       <details>
         <summary>How to set up live search</summary>
         <ol>
@@ -57,9 +57,16 @@
           <li>Choose dates and a DriveFlow vehicle. Exact matches appear first, with comparable cars shown when there is no exact match.</li>
         </ol>
       </details>
-      <p>Search area: Waterloo, Ontario · 10 a.m. pickup and return.</p>
+      <p>Pickup and return are both at 10 a.m. local time.</p>
       <form class="admin-form" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Pickup location
+          <select name="live_location" required>
+          {% for value, label in live_locations.items() %}
+            <option value="{{ value }}" {% if value == request.form.get('live_location', default_live_location) %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+          </select>
+        </label>
         <label class="field">Pickup date<input type="date" name="pickup" required value="{{ request.form.get('pickup', '') }}"></label>
         <label class="field">Return date<input type="date" name="return" required value="{{ request.form.get('return', '') }}"></label>
         <label class="field">DriveFlow vehicle
@@ -94,7 +101,7 @@
           · {% if report.exact_count %}Exact model{% else %}Comparable category (no exact model found){% endif %}</p>
         <p>Median of the lowest qualifying total per supplier ({{ report.pricing_count }} suppliers), divided by {{ report.days }} rental day(s).
           {% if not report.exact_count %}This rate can include other makes and models.{% endif %}
-          Fees may be included in the quotes. Review before applying.</p>
+          Rates vary by pickup location and may include fees. Review before applying.</p>
         {% if live_quote_token %}
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -107,7 +114,7 @@
         <p>This already matches your current daily rate.</p>
         {% endif %}
       {% else %}<p>No exact or comparable category quote was found, so there’s no suggested rate.</p>{% endif %}
-      {% else %}<p>The provider returned no offers for Waterloo on these dates. Try different dates.</p>{% endif %}
+      {% else %}<p>The provider returned no offers for {{ report.location }} on these dates. Try different dates.</p>{% endif %}
       {% endif %}
     </section>
   </div>
