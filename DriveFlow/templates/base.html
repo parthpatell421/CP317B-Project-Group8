@@ -29,7 +29,7 @@
         <div class="account-dropdown panel">
           <span class="muted small">{{ current_user.name }}</span>
           {% if current_user.role == 'admin' %}
-          <a href="{{ url_for('admin') }}">Management dashboard</a><a href="{{ url_for('admin_reservations') }}">Staff reservations</a><a href="{{ url_for('admin_offers') }}">Manage offers</a><a href="{{ url_for('admin_prices') }}">Import prices</a>
+          <a href="{{ url_for('admin') }}">Management dashboard</a><a href="{{ url_for('admin_reservations') }}">Staff reservations</a>
           {% else %}
           <a href="{{ url_for('auth.my_reservations') }}">My reservations</a>
           <a href="{{ url_for('my_coupons') }}">My Coupons</a>

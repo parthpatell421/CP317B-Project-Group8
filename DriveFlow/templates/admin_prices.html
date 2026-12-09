@@ -1,98 +1,102 @@
 {% extends "base.html" %}
-{% block title %}DriveFlow | Import prices{% endblock %}
+{% from '_components.html' import admin_nav with context %}
+{% block title %}DriveFlow | Pricing{% endblock %}
 {% block content %}
-<main class="container">
-  <div class="page-heading"><h1>Import prices</h1><p>Preview new CAD daily rates before updating the catalogue. Existing bookings keep their saved totals.</p></div>
-  {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
-  {% if updated %}<p role="status">Updated {{ updated }} vehicle rates.</p>{% endif %}
-  <section class="panel padded">
-    <h2>Rent-Trip · Ontario advertised rates</h2>
-    <p>Posted daily prices, not quotes for selected dates. Check availability, taxes, fees and delivery separately.</p>
-    <p><a href="{{ rent_trip_source or 'https://rent-trip.com/canada/toronto/' }}">View Rent-Trip listings</a></p>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="field">Listing location
-        <select name="rent_trip_location">
-          {% for value, label in rent_trip_locations.items() %}
-          <option value="{{ value }}" {% if value == request.form.get('rent_trip_location', '') %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <button class="button button-outline" name="action" value="rent_trip_posted">Check posted rates</button>
-    </form>
-    {% if rent_trip_rates is defined %}
-      <h3>Suggested DriveFlow daily rates · {{ rent_trip_locations[request.form.get('rent_trip_location', '')] }}</h3>
-      <p>Rent-Trip may show the same fleet on more than one location page.</p>
-      <p>Select the rates you want to apply. A same-category suggestion uses the median advertised rate and may include different makes and models.</p>
-      {% if rent_trip_suggestions %}
-      <form method="post">
+<main class="container admin-layout">
+  {{ admin_nav() }}
+  <div class="admin-main">
+    <div class="page-heading"><p class="eyebrow">DriveFlow Management</p><h1>Pricing</h1><p>Preview new CAD daily rates before updating the catalogue. Existing bookings keep their saved totals.</p></div>
+    {% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+    {% if updated %}<p class="notice" role="status">Updated {{ updated }} vehicle rate{{ "" if updated == 1 else "s" }}. Customers will see the new rates on the vehicle listings.</p>{% endif %}
+    <section class="panel padded">
+      <h2>Rent-Trip · Ontario advertised rates</h2>
+      <p>Posted daily prices, not quotes for selected dates. Check availability, taxes, fees and delivery separately.</p>
+      <p><a href="{{ rent_trip_source or 'https://rent-trip.com/canada/toronto/' }}">View Rent-Trip listings</a></p>
+      <form class="admin-form" method="post">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        {% for row in rent_trip_suggestions %}
-        <p><label><input type="checkbox" name="car_id" value="{{ row.id }}">
-          {{ row.vehicle.make }} {{ row.vehicle.model }}: {{ row.old|cad }} → {{ row.new|cad }}/day
-          · {{ row.match }} ({{ row.count }} listing{{ '' if row.count == 1 else 's' }})
-        </label></p>
-        {% endfor %}
-        <button class="button button-primary" name="action" value="apply">Apply selected rates</button>
+        <label class="field">Listing location
+          <select name="rent_trip_location">
+            {% for value, label in rent_trip_locations.items() %}
+            <option value="{{ value }}" {% if value == request.form.get('rent_trip_location', '') %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="button button-outline" name="action" value="rent_trip_posted">Check posted rates</button>
       </form>
-      {% else %}<p>No matching rate changes to suggest.</p>{% endif %}
-      <h3>Advertised daily rates</h3>
-      <ul>{% for vehicle, category, rate in rent_trip_rates %}
-        <li>{{ vehicle }} · {{ category }} · {{ rate|cad }}/day</li>
-      {% else %}<li>No readable CAD daily rates found.</li>{% endfor %}</ul>
-    {% endif %}
-  </section>
-  <section class="panel padded">
-    <h2>Live competitor search · ReefAPI</h2>
-    <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. This search does not change DriveFlow’s prices.</p>
-    <details>
-      <summary>How to set up live search</summary>
-      <ol>
-        <li>Create an account at <a href="https://reefapi.com/signup">ReefAPI</a> and copy your API key.</li>
-        <li>Stop DriveFlow. In the PowerShell window you use to start the app, set
-          <code>$env:DRIVEFLOW_REEF_API_KEY = "your-key"</code>, then start DriveFlow again.</li>
-        <li>Choose dates and a DriveFlow vehicle. Results only include the same car make.</li>
-      </ol>
-    </details>
-    <form method="post">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if rent_trip_rates is defined %}
+        <h3>Suggested DriveFlow daily rates · {{ rent_trip_locations[request.form.get('rent_trip_location', '')] }}</h3>
+        <p>Rent-Trip may show the same fleet on more than one location page.</p>
+        <p>Select the rates you want to apply. A same-category suggestion uses the median advertised rate and may include different makes and models.</p>
+        {% if rent_trip_suggestions %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% for row in rent_trip_suggestions %}
+          <p><label><input type="checkbox" name="car_id" value="{{ row.id }}">
+            {{ row.vehicle.make }} {{ row.vehicle.model }}: {{ row.old|cad }} → {{ row.new|cad }}/day
+            · {{ row.match }} ({{ row.count }} listing{{ '' if row.count == 1 else 's' }})
+          </label></p>
+          {% endfor %}
+          <button class="button button-primary" name="action" value="apply">Apply selected rates</button>
+        </form>
+        {% else %}<p>No matching rate changes to suggest.</p>{% endif %}
+        <h3>Advertised daily rates</h3>
+        <ul>{% for vehicle, category, rate in rent_trip_rates %}
+          <li>{{ vehicle }} · {{ category }} · {{ rate|cad }}/day</li>
+        {% else %}<li>No readable CAD daily rates found.</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+    <section class="panel padded">
+      <h2>Live competitor search · ReefAPI</h2>
+      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. This search does not change DriveFlow’s prices.</p>
+      <details>
+        <summary>How to set up live search</summary>
+        <ol>
+          <li>Create an account at <a href="https://reefapi.com/signup">ReefAPI</a> and copy your API key.</li>
+          <li>Stop DriveFlow. In the PowerShell window you use to start the app, set
+            <code>$env:DRIVEFLOW_REEF_API_KEY = "your-key"</code>, then start DriveFlow again.</li>
+          <li>Choose dates and a DriveFlow vehicle. Exact matches appear first, with comparable cars shown when there is no exact match.</li>
+        </ol>
+      </details>
       <p>Search area: Waterloo, Ontario · 10 a.m. pickup and return.</p>
-      <label class="field">Pickup date<input type="date" name="pickup" required value="{{ request.form.get('pickup', '') }}"></label>
-      <label class="field">Return date<input type="date" name="return" required value="{{ request.form.get('return', '') }}"></label>
-      <label class="field">DriveFlow vehicle
-        <select name="live_car_id" required>
-        {% for car in live_cars if car.available %}
-          <option value="{{ car.id }}" {% if (request.form.get('live_car_id')|int) == car.id %}selected{% endif %}>{{ car.make }} {{ car.model }}</option>
-        {% endfor %}
-        </select>
-      </label>
-      <button class="button button-primary" name="action" value="live_market">Search live rates</button>
-    </form>
-    {% if report %}
-    <h3>{{ report.vehicle }} · Search area: {{ report.location }}</h3>
-    <p>{{ report.pickup }} to {{ report.return }} · DriveFlow base total: <strong>{{ report.base_total|cad }}</strong></p>
-    <p>ReefAPI / DiscoverCars returned <strong>{{ report.offer_count }}</strong> offer(s) before DriveFlow filters.</p>
-    {% if report.offer_count %}
-    <p>CAD quotes for the selected dates. Exact models are shown first. Check fees and any “or similar” terms before comparing totals.</p>
-    <ul>{% for supplier, vehicle, total, exact in report.quotes %}
-      <li>{{ supplier }} · {{ vehicle }} · {{ total|cad }} · {{ 'Same model listed' if exact else 'Same make only' }}</li>
-    {% else %}<li>No same-make quotes were returned for these dates.</li>{% endfor %}</ul>
-    {% if report.alternatives %}
-    <h4>Comparable category · other makes</h4>
-    <p>These are market references. A provider class such as “Intermediate” may include different body styles.</p>
-    <ul>{% for supplier, vehicle, total, category in report.alternatives %}
-      <li>{{ supplier }} · {{ vehicle }} · {{ category }} · {{ total|cad }}</li>
-    {% endfor %}</ul>
-    {% elif not report.quotes %}
-      <p>No comparable CAD quotes passed the filters for this vehicle.</p>
-    {% endif %}
-    {% if report.suggested_daily is not none %}
-      <p><strong>Suggested daily rate: {{ report.suggested_daily|cad }}</strong>
-        · Median reported total from {{ report.exact_count }} same-model supplier quote(s), divided by {{ report.days }} rental day(s).
-        Reference only: fees may be included in the quote. Review before editing inventory.</p>
-    {% else %}<p>No exact-model quote was returned, so there’s no suggested rate.</p>{% endif %}
-    {% else %}<p>The provider returned no offers for Waterloo on these dates. Try different dates.</p>{% endif %}
-    {% endif %}
-  </section>
+      <form class="admin-form" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">Pickup date<input type="date" name="pickup" required value="{{ request.form.get('pickup', '') }}"></label>
+        <label class="field">Return date<input type="date" name="return" required value="{{ request.form.get('return', '') }}"></label>
+        <label class="field">DriveFlow vehicle
+          <select name="live_car_id" required>
+          {% for car in live_cars if car.available %}
+            <option value="{{ car.id }}" {% if (request.form.get('live_car_id')|int) == car.id %}selected{% endif %}>{{ car.make }} {{ car.model }}</option>
+          {% endfor %}
+          </select>
+        </label>
+        <button class="button button-primary" name="action" value="live_market">Search live rates</button>
+      </form>
+      {% if report %}
+      <h3>{{ report.vehicle }} · Search area: {{ report.location }}</h3>
+      <p>{{ report.pickup }} to {{ report.return }} · DriveFlow base total: <strong>{{ report.base_total|cad }}</strong></p>
+      <p>ReefAPI / DiscoverCars returned <strong>{{ report.offer_count }}</strong> offer(s) before DriveFlow filters.</p>
+      {% if report.offer_count %}
+      <p>CAD quotes for the selected dates. Exact models are shown first. Check fees and any “or similar” terms before comparing totals.</p>
+      <ul>{% for supplier, vehicle, total, exact in report.quotes %}
+        <li>{{ supplier }} · {{ vehicle }} · {{ total|cad }} · {{ 'Same model listed' if exact else 'Same make only' }}</li>
+      {% else %}<li>No same-make quotes were returned for these dates.</li>{% endfor %}</ul>
+      {% if report.alternatives %}
+      <h4>Comparable category · other makes</h4>
+      <p>These are market references. A provider class such as “Intermediate” may include different body styles.</p>
+      <ul>{% for supplier, vehicle, total, category in report.alternatives %}
+        <li>{{ supplier }} · {{ vehicle }} · {{ category }} · {{ total|cad }}</li>
+      {% endfor %}</ul>
+      {% elif not report.quotes %}
+        <p>No comparable CAD quotes passed the filters for this vehicle.</p>
+      {% endif %}
+      {% if report.suggested_daily is not none %}
+        <p><strong>Suggested daily rate: {{ report.suggested_daily|cad }}</strong>
+          · Median reported total from {{ report.exact_count }} same-model supplier quote(s), divided by {{ report.days }} rental day(s).
+          Reference only: fees may be included in the quote. Review before editing inventory.</p>
+      {% else %}<p>No exact-model quote was returned, so there’s no suggested rate.</p>{% endif %}
+      {% else %}<p>The provider returned no offers for Waterloo on these dates. Try different dates.</p>{% endif %}
+      {% endif %}
+    </section>
+  </div>
 </main>
 {% endblock %}

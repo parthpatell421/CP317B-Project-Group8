@@ -143,21 +143,21 @@ paid rental. After that, choose an available coupon in checkout and click
 **Update coupon**. Each six paid rentals earns another 15% reward. Coupons do
 not stack, and SmartMatch and catalogue prices show base rates.
 
-Administrators can use **Manage offers** in their account menu to publish a
+Administrators can use **Management dashboard → Coupons** to publish a
 named percentage discount or pause and resume an existing offer. Active
 offers appear automatically in **My Coupons**. Each customer can use each
 offer once after the welcome rental, and only a successful payment redeems it.
 
 ## Price tools
 
-Under **Import prices**, check Rent-Trip’s advertised daily rates by location.
+Under **Management dashboard → Pricing**, check Rent-Trip’s advertised daily rates by location.
 Review and select the rate changes to apply; existing bookings keep their totals.
 
 ### Live Waterloo search
 
 Set `DRIVEFLOW_REEF_API_KEY` in the server environment using an authorized
 ReefAPI account. Restart the app, sign in as an administrator and open
-**Import prices → Search live rates**. Choose dates and a DriveFlow vehicle. The
+**Pricing → Search live rates**. Choose dates and a DriveFlow vehicle. The
 search requests Waterloo, Ontario, with city rather than airport preference,
 10 a.m. local pickup and return, and CAD quotes for a Canadian resident aged 35.
 The page shows the offer count before filtering and puts exact matches first.
