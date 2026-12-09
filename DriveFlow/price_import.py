@@ -4,11 +4,10 @@ import re
 from html.parser import HTMLParser
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-# Keep city searches separate from the Toronto Pearson airport search.
+# Supported city searches for Ontario competitor quotes.
 DEFAULT_LIVE_LOCATION = "toronto"
 LIVE_LOCATIONS = {
     "toronto": "Toronto",
-    "pearson": "Toronto Pearson Airport (YYZ)",
     "waterloo": "Waterloo",
     "mississauga": "Mississauga",
     "hamilton": "Hamilton",
@@ -31,9 +30,7 @@ def live_market_report(pickup, returned, category, car, location=DEFAULT_LIVE_LO
 
     if location not in LIVE_LOCATIONS:
         raise ValueError("Choose a valid competitor search location.")
-    airport = location == "pearson"
-    label = LIVE_LOCATIONS[location]
-    query = label if airport else f"{label}, Ontario, Canada"
+    query = f"{LIVE_LOCATIONS[location]}, Ontario, Canada"
 
     if not re.fullmatch(r"[\w /-]{1,40}", category):
         raise ValueError("Enter a vehicle category such as SUV.")
@@ -50,7 +47,7 @@ def live_market_report(pickup, returned, category, car, location=DEFAULT_LIVE_LO
     request = Request(
         "https://api.reefapi.com/discovercars/v1/cars/search",
         data=json.dumps({
-            "query": query, "prefer_airport": airport,
+            "query": query, "prefer_airport": False,
             "pickup_date": start.isoformat(), "dropoff_date": end.isoformat(),
             "pickup_time": "10:00", "dropoff_time": "10:00",
             "currency": "CAD", "residence_country": "CA", "driver_age": 35,

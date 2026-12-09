@@ -161,8 +161,8 @@ Review and select the rate changes to apply; existing bookings keep their totals
 Set `DRIVEFLOW_REEF_API_KEY` in the server environment using an authorized
 ReefAPI account. Restart the app, sign in as an administrator and open
 **Pricing → Search live rates**. Choose a pickup location, dates, and a
-DriveFlow vehicle. Toronto is the default city search; Toronto Pearson Airport
-(YYZ), Waterloo, Mississauga, Hamilton, London, and Ottawa are also available.
+DriveFlow vehicle. Toronto is the default; Waterloo, Mississauga, Hamilton, London, and Ottawa
+are also available.
 Searches request 10 a.m. local pickup and return and CAD quotes for a Canadian
 resident aged 35.
 The page shows the offer count before filtering and puts exact matches first.

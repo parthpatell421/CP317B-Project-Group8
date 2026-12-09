@@ -320,7 +320,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
             self.assertEqual(database.get_car(2)["daily_price_cents"], 46000)
             self.assertEqual(database.get_reservation_by_token(token)["total_cents"], quoted)
 
-    def test_reefapi_distinguishes_toronto_city_and_pearson(self):
+    def test_reefapi_defaults_to_toronto_and_accepts_other_cities(self):
         import json
         from io import BytesIO
         from price_import import live_market_report
@@ -329,18 +329,18 @@ class DriveFlowBaselineTests(unittest.TestCase):
         dates = self.form["pickup_date"], self.form["return_date"]
         with patch.dict("os.environ", {"DRIVEFLOW_REEF_API_KEY": "test-key"}):
             with patch("price_import.build_opener") as opener:
-                for location, query, airport in (
-                    ((), "Toronto, Ontario, Canada", False),
-                    (("pearson",), "Toronto Pearson Airport (YYZ)", True),
+                for location, query in (
+                    ((), "Toronto, Ontario, Canada"),
+                    (("ottawa",), "Ottawa, Ontario, Canada"),
                 ):
                     opener.return_value.open.return_value = BytesIO(b'{"data":{"offers":[]}}')
                     report = live_market_report(*dates, car["category"], car, *location)
                     body = json.loads(opener.return_value.open.call_args.args[0].data)
                     self.assertEqual(body["query"], query)
-                    self.assertEqual(body["prefer_airport"], airport)
+                    self.assertFalse(body["prefer_airport"])
                     self.assertEqual(report["offer_count"], 0)
                 with self.assertRaisesRegex(ValueError, "valid competitor search location"):
-                    live_market_report(*dates, car["category"], car, "invalid")
+                    live_market_report(*dates, car["category"], car, "pearson")
                 self.assertEqual(opener.return_value.open.call_count, 2)
 
     def test_live_category_price_can_be_reviewed_and_applied(self):
