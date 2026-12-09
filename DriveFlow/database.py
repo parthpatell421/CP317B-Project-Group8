@@ -4,7 +4,7 @@ import secrets
 import sqlite3
 from pathlib import Path
 
-from promotion import customer_coupons, welcome_discount, welcome_rentals_remaining
+from promotion import checkout_offers, coupon_wallet, savings
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "driveflow.db"
@@ -19,16 +19,6 @@ def get_connection():
 
 def initialize_database():
     with get_connection() as conn:
-        conn.execute("BEGIN IMMEDIATE")
-
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS customers (
-                id INTEGER PRIMARY KEY,
-                email TEXT NOT NULL UNIQUE,
-                name TEXT NOT NULL,
-                password_hash TEXT NOT NULL
-            )
-        """)
 
         # Vehicles
         conn.execute("""
@@ -57,27 +47,10 @@ def initialize_database():
                 pickup_date TEXT NOT NULL,
                 return_date TEXT NOT NULL,
                 total_cents INTEGER NOT NULL,
-                discount_cents INTEGER NOT NULL DEFAULT 0 CHECK(discount_cents >= 0),
-                coupon_code TEXT,
                 status TEXT NOT NULL DEFAULT 'Pending',
                 access_token TEXT NOT NULL UNIQUE,
                 FOREIGN KEY (car_id) REFERENCES cars(id)
             )
-        """)
-
-        # Keep existing reservations at their original price.
-        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reservations)")}
-        if "discount_cents" not in columns:
-            conn.execute("""ALTER TABLE reservations ADD COLUMN discount_cents
-                          INTEGER NOT NULL DEFAULT 0 CHECK(discount_cents >= 0)""")
-
-        if "coupon_code" not in columns:
-            conn.execute("ALTER TABLE reservations ADD COLUMN coupon_code TEXT")
-
-        conn.execute("""
-            CREATE INDEX IF NOT EXISTS reservations_confirmed_email
-            ON reservations (LOWER(TRIM(customer_email)))
-            WHERE status = 'Confirmed'
         """)
 
         # Reviews
@@ -109,6 +82,38 @@ def initialize_database():
                     REFERENCES reservations(id)
             )
         """)
+
+        # Account schema; old reservations deliberately remain unassigned.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('customer', 'admin')),
+                active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1))
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS staff_offers (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                percent INTEGER NOT NULL CHECK (percent BETWEEN 1 AND 100),
+                active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+            )
+        """)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(reservations)")}
+        if "discount_cents" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0")
+        if "coupon_code" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN coupon_code TEXT")
+        if "user_id" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN user_id INTEGER REFERENCES users(id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS reservations_user_idx ON reservations(user_id)")
+        if "hold_expires_at" not in columns:
+            conn.execute("ALTER TABLE reservations ADD COLUMN hold_expires_at TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS reservations_dates_idx ON reservations(car_id, status, pickup_date, return_date)")
+
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -186,8 +191,7 @@ def get_car_reviews(car_id):
 
 def create_reservation(
     car_id,
-    customer_name,
-    customer_email,
+    user_id,
     pickup_date,
     return_date
 ):
@@ -204,23 +208,21 @@ def create_reservation(
             "Return date must be after pickup date."
         )
 
-    customer_name = customer_name.strip()
-    customer_email = customer_email.strip()
-
-    if (
-        not customer_name
-        or len(customer_name) > 100
-        or not customer_email
-        or len(customer_email) > 254
-        or "@" not in customer_email
-    ):
-        raise ValueError("Please enter valid customer details.")
+    pickup_date = start.isoformat()
+    return_date = end.isoformat()
 
     conn = get_connection()
 
     try:
         # Reserve SQLite's write lock before checking
         conn.execute("BEGIN IMMEDIATE")
+        expire_pending(conn)
+        user = conn.execute(
+            "SELECT name, email FROM users WHERE id = ? AND role = 'customer' AND active = 1",
+            (user_id,),
+        ).fetchone()
+        if user is None:
+            raise ValueError("A customer account is required.")
 
         car = conn.execute("""
             SELECT * FROM cars
@@ -251,10 +253,12 @@ def create_reservation(
 
         rental_days = (end - start).days
 
-        subtotal_cents = rental_days * car["daily_price_cents"]
-        discount_cents = welcome_discount(conn, customer_email, subtotal_cents)
-        total_cents = subtotal_cents - discount_cents
+        total_cents = (
+            rental_days * car["daily_price_cents"]
+        )
 
+        discount = savings(total_cents, 20) if coupon_wallet(conn, user_id)["welcome"] else 0
+        total_cents -= discount
         token = secrets.token_urlsafe(24)
 
         cursor = conn.execute("""
@@ -264,21 +268,19 @@ def create_reservation(
                 customer_email,
                 pickup_date,
                 return_date,
-                total_cents,
-                discount_cents,
+                total_cents, discount_cents,
                 status,
-                access_token
+                access_token, user_id, hold_expires_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, datetime('now', '+30 minutes'))
         """, (
             car_id,
-            customer_name,
-            customer_email,
+            user["name"],
+            user["email"],
             pickup_date,
             return_date,
-            total_cents,
-            discount_cents,
-            token
+            total_cents, discount,
+            token, user_id
         ))
 
         conn.commit()
@@ -295,11 +297,12 @@ def create_reservation(
 
 def get_reservation_by_token(token):
     with get_connection() as conn:
+        expire_pending(conn)
         return conn.execute("""
             SELECT
                 reservations.*,
                 cars.make,
-                cars.model
+                cars.model, cars.category, cars.seats
             FROM reservations
             JOIN cars
                 ON reservations.car_id = cars.id
@@ -309,11 +312,12 @@ def get_reservation_by_token(token):
 
 def get_all_reservations():
     with get_connection() as conn:
+        expire_pending(conn)
         return conn.execute("""
             SELECT
                 reservations.*,
                 cars.make,
-                cars.model
+                cars.model, cars.category, cars.seats
             FROM reservations
             JOIN cars
                 ON reservations.car_id = cars.id
@@ -377,61 +381,42 @@ def update_car_availability(car_id, available):
 # SPRINT 03 - SIMULATED CHECKOUT
 # ----------------------------------
 
-def available_coupons(reservation):
-    # Build checkout choices from this customer's history and the selected car category.
+def wallet_for(user_id):
     with get_connection() as conn:
-        category = conn.execute(
-            "SELECT category FROM cars WHERE id = ?", (reservation["car_id"],)
-        ).fetchone()["category"]
-        return customer_coupons(conn, reservation["customer_email"], category)
+        return coupon_wallet(conn, user_id)
 
 
-def pending_booking_for_checkout(conn, token):
-    reservation = conn.execute("""
-        SELECT reservations.*, cars.category
-        FROM reservations JOIN cars ON cars.id = reservations.car_id
-        WHERE access_token = ?
-    """, (token,)).fetchone()
-    if reservation is None or reservation["status"] != "Pending":
-        raise ValueError("This reservation is no longer pending.")
-    return reservation
-
-
-def update_checkout_discount(conn, reservation, code, *, require_eligible=False):
-    # Rebuild the original subtotal and apply one eligible discount, without stacking.
-    subtotal = reservation["total_cents"] + reservation["discount_cents"]
-    discount = welcome_discount(conn, reservation["customer_email"], subtotal)
-    if code:
-        offers = customer_coupons(conn, reservation["customer_email"], reservation["category"])
-        selected = next((offer for offer in offers if offer["code"] == code), None)
-        if selected is None:
-            if require_eligible:
-                raise ValueError("That coupon isn't available for this rental.")
-            code = None
-        else:
-            discount = (subtotal * selected["percent"] + 50) // 100
-    else:
-        code = None
-
-    total = subtotal - discount
-    if (discount, code) != (reservation["discount_cents"], reservation["coupon_code"]):
-        conn.execute("""
-            UPDATE reservations
-            SET total_cents = ?, discount_cents = ?, coupon_code = ?
-            WHERE id = ?
-        """, (total, discount, code, reservation["id"]))
+def update_quote(conn, reservation, code, strict=False):
+    # Recover the saved base price; changing a coupon never changes the rental rate.
+    base = reservation["total_cents"] + reservation["discount_cents"]
+    wallet = coupon_wallet(conn, reservation["user_id"])
+    category = conn.execute("SELECT category FROM cars WHERE id = ?", (reservation["car_id"],)).fetchone()[0]
+    offer = checkout_offers(wallet, category).get(code)
+    if code and not offer and strict:
+        raise ValueError("That coupon is no longer available for this rental.")
+    discount = savings(base, offer[1] if offer else (20 if wallet["welcome"] else 0))
+    total = base - discount
+    conn.execute("""
+        UPDATE reservations SET total_cents = ?, discount_cents = ?, coupon_code = ?
+        WHERE id = ?
+    """, (total, discount, code if offer else None, reservation["id"]))
     return total
 
 
-def apply_checkout_coupon(token, code):
-    # Update the stored quote under a write lock so concurrent checkouts cannot conflict.
+def apply_coupon(token, user_id, code):
+    # Lock the pending booking while validating the coupon and updating the price.
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        reservation = pending_booking_for_checkout(conn, token)
-        update_checkout_discount(conn, reservation, code, require_eligible=True)
+        expire_pending(conn)
+        row = conn.execute("""
+            SELECT * FROM reservations WHERE access_token = ? AND user_id = ? AND status = 'Pending'
+        """, (token, user_id)).fetchone()
+        if row is None:
+            raise ValueError("This rental is no longer pending.")
+        update_quote(conn, row, code, strict=True)
 
 
-def simulate_payment(token, outcome, reviewed_total_cents):
+def simulate_payment(token, outcome, reviewed_total=None):
     if outcome not in ("Success", "Failed"):
         raise ValueError("Invalid simulation outcome.")
 
@@ -440,13 +425,28 @@ def simulate_payment(token, outcome, reviewed_total_cents):
     try:
         # Lock writes during the status update.
         conn.execute("BEGIN IMMEDIATE")
+        expire_pending(conn)
 
-        reservation = pending_booking_for_checkout(conn, token)
-        # Recheck eligibility at payment time in case another booking used the last reward.
-        amount_cents = update_checkout_discount(conn, reservation, reservation["coupon_code"])
+        reservation = conn.execute("""
+            SELECT *
+            FROM reservations
+            WHERE access_token = ?
+        """, (token,)).fetchone()
 
-        # The form acknowledges the displayed price; it never sets the price.
-        if reviewed_total_cents != str(amount_cents):
+        if reservation is None:
+            raise ValueError("Reservation not found.")
+
+        if reservation["status"] != "Pending":
+            raise ValueError(
+                "This reservation is no longer pending."
+            )
+
+        # The amount comes from the stored reservation,
+        # never from browser input.
+        # Recheck under the same write lock so a reward cannot be redeemed twice.
+        amount_cents = update_quote(conn, reservation, reservation["coupon_code"])
+        expected = str(reservation["total_cents"]) if reviewed_total is None else reviewed_total
+        if expected != str(amount_cents):
             conn.commit()
             return "PriceChanged"
 
@@ -492,32 +492,55 @@ def get_latest_simulated_payment(reservation_id):
             LIMIT 1
         """, (reservation_id,)).fetchone()
 
-def create_customer(name, email, password_hash):
-    # Store the password hash, never the plain password; duplicate emails return None.
-    try:
-        with get_connection() as conn:
-            return conn.execute("""
-                INSERT INTO customers (name, email, password_hash)
-                VALUES (?, ?, ?)
-            """, (name, email, password_hash)).lastrowid
-    except sqlite3.IntegrityError:
-        return None
+
+def expire_pending(conn):
+    """Expire new, timed-out holds; historical untimed records are preserved."""
+    conn.execute("""
+        UPDATE reservations SET status = 'Expired'
+        WHERE status = 'Pending' AND hold_expires_at IS NOT NULL
+        AND hold_expires_at <= CURRENT_TIMESTAMP
+    """)
 
 
-def get_customer(customer_id):
+def release_pending(token, user_id):
     with get_connection() as conn:
-        return conn.execute(
-            "SELECT id, name, email FROM customers WHERE id = ?", (customer_id,)
-        ).fetchone()
+        expire_pending(conn)
+        result = conn.execute("""
+            UPDATE reservations SET status = 'Cancelled'
+            WHERE access_token = ? AND user_id = ? AND status = 'Pending'
+        """, (token, user_id))
+        return result.rowcount == 1
 
 
-def get_customer_login(email):
+def get_catalogue_vehicles(start=None, end=None):
+    """Review aggregates and conflict status, without exposing customer data."""
     with get_connection() as conn:
-        return conn.execute(
-            "SELECT id, password_hash FROM customers WHERE email = ?", (email,)
-        ).fetchone()
+        expire_pending(conn)
+        return conn.execute("""
+            SELECT cars.*, COALESCE(rr.review_count, 0) AS review_count,
+                   rr.rating_avg, EXISTS (
+                       SELECT 1 FROM reservations r
+                       WHERE r.car_id = cars.id AND r.status IN ('Pending', 'Confirmed')
+                       AND r.pickup_date < ? AND r.return_date > ?
+                   ) AS date_conflict
+            FROM cars LEFT JOIN (
+                SELECT car_id, COUNT(*) AS review_count, AVG(rating) AS rating_avg
+                FROM reviews GROUP BY car_id
+            ) rr ON rr.car_id = cars.id
+            ORDER BY cars.id
+        """, (end, start)).fetchall()
 
 
-def get_welcome_rentals_remaining(email):
+def list_staff_offers():
     with get_connection() as conn:
-        return welcome_rentals_remaining(conn, email)
+        return conn.execute("SELECT * FROM staff_offers ORDER BY id DESC").fetchall()
+
+
+def create_staff_offer(name, percent):
+    with get_connection() as conn:
+        conn.execute("INSERT INTO staff_offers (name, percent) VALUES (?, ?)", (name, percent))
+
+
+def set_staff_offer_active(offer_id, active):
+    with get_connection() as conn:
+        return conn.execute("UPDATE staff_offers SET active = ? WHERE id = ?", (active, offer_id)).rowcount == 1

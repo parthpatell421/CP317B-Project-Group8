@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% from '_components.html' import icon with context %}
+{% block title %}DriveFlow | {{ error.code }}{% endblock %}
+{% block content %}<main class="container result-page"><section class="panel confirmation-card"><div class="result-symbol warn">{{ icon('alert',48) }}</div><p class="eyebrow">{{ error.code }}</p><h1>{{ 'Access not permitted.' if error.code == 403 else ('We couldn’t find that page.' if error.code == 404 else 'Please check your request.') }}</h1><p>{{ error.description }}</p><a class="button button-primary" href="{{ url_for('home') }}">Return home {{ icon('arrow') }}</a></section></main>{% endblock %}

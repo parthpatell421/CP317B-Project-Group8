@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from '_components.html' import icon,photo,rating with context %}
+{% block title %}DriveFlow | SmartMatch{% endblock %}
+{% block content %}
+<main class="container">
+  <section class="smart-hero"><div>{{ icon('spark',40) }}<p class="eyebrow light">DRIVEFLOW INTELLIGENCE</p><h1>Find your SmartMatch.</h1><p>Tell us about your trip. We check availability, respect your budget and explain the vehicles that fit best.</p></div><span class="smart-decoration" aria-hidden="true">{{ icon('car',112) }}</span></section>
+  <form method="get" action="{{ url_for('smartmatch.search') }}" class="panel match-form">
+    <label class="field">Pickup date<input name="pickup_date" type="date" value="{{ values.pickup_date }}" min="{{ today }}" required></label>
+    <label class="field">Return date<input name="return_date" type="date" value="{{ values.return_date }}" min="{{ today }}" required></label>
+    <label class="field">Passengers (including driver)<input name="passengers" type="number" min="1" max="30" value="{{ values.passengers }}" required></label>
+    <label class="field">Total rental budget (CAD)<input name="budget" type="number" min="0.01" max="1000000" step="0.01" value="{{ values.budget }}" required></label>
+    <label class="field">Preferred vehicle type<select name="category">{% for category in categories %}<option {% if category == values.category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+    <label class="field">What matters most?<select name="priority">{% for key,label in [('balanced','Balanced match'),('savings','Lowest cost'),('space','More seating')] %}<option value="{{ key }}" {% if values.priority == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <button type="submit" class="button button-primary">{{ icon('spark') }} Find my matches</button>
+  </form>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+  {% if searched %}
+    <section id="matches" class="match-summary panel padded">
+      <div class="section-title">
+        <div><h2>{{ matches|length }} eligible vehicle{{ 's' if matches|length != 1 else '' }} · {{ days }} rental day{{ 's' if days != 1 else '' }}</h2>
+        {% if matches %}<p class="muted small">{{ 'Detailed scores and ranking factors' if detailed else 'Your best options, ranked for your trip. Select a coloured recommendation to see why.' }}</p>{% endif %}</div>
+        {% if detailed %}
+          <a class="text-link" href="{{ url_for('smartmatch.search', _anchor='matches', **values) }}">{{ icon('back',18) }} Simple view</a>
+        {% elif matches %}
+          <a class="text-link" href="{{ url_for('smartmatch.search', view='details', _anchor='matches', **values) }}">Detailed scores {{ icon('arrow',18) }}</a>
+        {% endif %}
+      </div>
+      {% if detailed or not matches %}
+        <div class="metrics compact"><div><strong>{{ rejected.unavailable }}</strong><span>Unavailable or booked</span></div><div><strong>{{ rejected.capacity }}</strong><span>Too few seats</span></div><div><strong>{{ rejected.budget }}</strong><span>Over budget</span></div></div>
+        <p class="muted small">{{ rejected.unavailable }} unavailable or booked · {{ rejected.capacity }} too few seats · {{ rejected.budget }} over budget. Counted under first failed requirement. {{ screened }} screened.</p>
+      {% else %}
+        <p class="small muted">All recommended vehicles meet your dates, passenger count and budget. Colours show relative rank, not customer review ratings.</p>
+      {% endif %}
+    </section>
+    {% set weights = priorities[values.priority] %}
+    {% set tiers = [('top', 'TOP MATCH'), ('middle', 'SECOND CHOICE'), ('lower', 'THIRD CHOICE')] %}
+    <div class="match-grid">
+      {% for match in matches[:3] %}
+      {% set tier, label = tiers[loop.index0] %}
+      <article id="match-{{ match.car.id }}" class="panel match-card {% if loop.first %}top-match{% endif %}">
+        <div class="match-card-body">
+          {% if detailed %}
+            <span class="recommendation-badge recommendation-{{ tier }}"><span class="recommendation-dot" aria-hidden="true"></span>{{ label }}</span>
+          {% else %}
+            <a class="recommendation-badge recommendation-{{ tier }} recommendation-link" href="{{ url_for('smartmatch.search', view='details', _anchor='match-' ~ match.car.id, **values) }}" aria-label="View detailed scores for {{ match.car.make }} {{ match.car.model }} — {{ label }}">
+              <span class="recommendation-dot" aria-hidden="true"></span>{{ label }} {{ icon('arrow',16) }}
+            </a>
+          {% endif %}
+          <h2>{{ match.car.make }} {{ match.car.model }}</h2>
+          <p class="muted">{{ match.car.category }} · {{ match.car.seats }} seats</p>{{ rating(match.car) }}
+        </div>
+        {{ photo(match.car) }}
+        <div class="match-card-body match-card-info">
+          {% if detailed %}
+            <div class="score-header"><strong>{{ match.score }}/100</strong><span>Fit score</span></div>
+            <meter min="0" max="100" value="{{ match.score }}" aria-label="Fit score">{{ match.score }}</meter>
+          {% endif %}
+          <div class="price-match"><strong>{{ match.car.daily_price_cents|cad }} / day</strong><p>{{ match.total|cad }} total · {{ days }} days</p>{% if detailed %}<p class="good">{{ match.remaining|cad }} remaining in budget</p>{% endif %}</div>
+          {% if detailed %}
+            <dl class="breakdown score-breakdown"><dt>Price</dt><dd>{{ match.price_points }}/{{ weights[0] }}</dd><dt>Category</dt><dd>{{ match.category_points }}/{{ weights[1] }}</dd><dt>Seating</dt><dd>{{ match.room_points }}/{{ weights[2] }}</dd></dl>
+            <p class="good small">{{ icon('check',18) }} Fits your dates, group and budget</p><p class="small muted">{{ 'Matches your category preference.' if match.category_match else 'Alternative outside your preferred category.' }}</p>
+          {% endif %}
+          <a class="button button-primary full" href="{{ url_for('car_details', car_id=match.car.id, pickup_date=start, return_date=end) }}">View &amp; reserve {{ icon('arrow') }}</a>
+        </div>
+      </article>
+      {% else %}<div class="panel empty"><h2>No eligible vehicles</h2><p>Try different dates, a larger budget or a smaller group. We will not recommend a vehicle that fails your requirements.</p></div>{% endfor %}
+    </div>
+    {% if matches|length > 3 %}<p class="muted">Showing the top 3 of {{ matches|length }} eligible vehicles.</p>{% endif %}
+    {% if detailed %}
+      <details class="panel padded explain"><summary>How we calculate your fit score</summary><p>We exclude unavailable, booked, undersized and over-budget vehicles. Eligible vehicles earn up to {{ weights[0] }} points for price relative to the cheapest, {{ weights[1] }} for preferred category, and {{ weights[2] }} for seating relative to the roomiest match. Ties favour lower prices, then vehicle ID.</p><p>Scores are relative to this search, not customer ratings or machine-learning predictions. Availability and price are rechecked when booking.</p></details>
+    {% endif %}
+  {% endif %}
+</main>
+{% endblock %}

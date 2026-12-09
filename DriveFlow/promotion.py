@@ -1,77 +1,49 @@
-"""Welcome discount and personalized coupon eligibility."""
-
+"""Rental offers based on confirmed bookings for the signed-in account."""
 from collections import Counter
 
-WELCOME_RENTAL_LIMIT = 3
-WELCOME_DISCOUNT_PERCENT = 20
-LOYALTY_RENTALS_PER_REWARD = 6
+
+def savings(cents, percent):
+    return (cents * percent + 50) // 100
 
 
-def welcome_savings(subtotal_cents):
-    # Work in whole cents and round the savings to the nearest cent.
-    return (subtotal_cents * WELCOME_DISCOUNT_PERCENT + 50) // 100
-
-
-def welcome_rentals_remaining(conn, customer_email):
-    # Only successful payments confirm a rental; pending and failed attempts do not count.
-    confirmed_count = conn.execute("""
-        SELECT COUNT(*)
-        FROM reservations
-        WHERE LOWER(TRIM(customer_email)) = LOWER(TRIM(?))
-          AND status = 'Confirmed'
-    """, (customer_email,)).fetchone()[0]
-
-    # Welcome discounts have a use limit, with no calendar expiry.
-    return max(0, WELCOME_RENTAL_LIMIT - confirmed_count)
-
-
-def welcome_discount(conn, customer_email, subtotal_cents):
-    if not welcome_rentals_remaining(conn, customer_email):
-        return 0
-    return welcome_savings(subtotal_cents)
-
-
-def customer_coupons(conn, customer_email, category):
-    """Return unused offers this customer can apply to this vehicle."""
-    # Match this account to its paid rental history, ignoring email case and spaces.
+def coupon_wallet(conn, user_id):
+    # Pending, expired and failed rentals do not earn or redeem a coupon.
     history = conn.execute("""
         SELECT cars.category, reservations.coupon_code
         FROM reservations JOIN cars ON cars.id = reservations.car_id
-        WHERE LOWER(TRIM(customer_email)) = LOWER(TRIM(?))
-          AND reservations.status = 'Confirmed'
-    """, (customer_email,)).fetchall()
+        WHERE user_id = ? AND status = 'Confirmed'
+    """, (user_id,)).fetchall()
+    paid = len(history)
+    used = Counter(row["coupon_code"] for row in history)
+    categories = Counter(row["category"] for row in history)
+    peak = max(categories.values(), default=0)
+    # Show active staff offers that this customer has not previously redeemed.
+    staff_offers = []
+    for row in conn.execute("SELECT id, name, percent FROM staff_offers WHERE active = 1 ORDER BY id DESC"):
+        code = f"STAFF_{row['id']}"
+        if not used[code]:
+            staff_offers.append({"code": code, "name": row["name"], "percent": row["percent"]})
+    return {
+        "staff_offers": staff_offers,
+        "welcome": max(0, 1 - paid),
+        "usual": sorted(
+            category for category, count in categories.items()
+            if count == peak and count >= 2 and paid >= 3 and not used["FAVORITE10"]
+        ),
+        "loyalty": max(0, paid // 6 - used["LOYALTY15"]),
+        "next_reward": 6 - paid % 6,
+    }
 
-    # Personalized coupons start after the three welcome rentals.
-    if len(history) < WELCOME_RENTAL_LIMIT:
-        return []
 
-    # Only confirmed coupon bookings consume rewards. Failed payments keep the coupon.
-    used = Counter(booking["coupon_code"] for booking in history)
-    # Earn a reward at 6, 12, 18, ... paid rentals and subtract rewards already redeemed.
-    # Unused rewards carry over, and discounted rentals also count toward the next reward.
-    loyalty_available = len(history) // LOYALTY_RENTALS_PER_REWARD - used["LOYALTY15"]
-    # A usual-ride category must have at least two bookings and tie for the highest count.
-    category_counts = Counter(booking["category"] for booking in history)
-    candidates = [
-        ("FAVORITE10", "Your usual ride", 10,
-         f"You've booked {category} at least twice and it's one of your most rented categories.",
-         category_counts[category] >= 2 and category_counts[category] == max(category_counts.values())),
-    ]
-    # The usual-ride coupon can be redeemed once per account email.
-    offers = [
-        {"code": code, "name": name, "percent": percent, "reason": reason}
-        for code, name, percent, reason, eligible in candidates
-        if eligible and code not in used
-    ]
-
-    # Offer the recurring loyalty coupon only when an earned reward remains.
-    if loyalty_available > 0:
-        noun = "reward" if loyalty_available == 1 else "rewards"
-        offers.append({
-            "code": "LOYALTY15",
-            "name": "Frequent renter reward",
-            "percent": 15,
-            "reason": f"Earn one reward every {LOYALTY_RENTALS_PER_REWARD} paid rentals. "
-                      f"You have {loyalty_available} {noun} available.",
-        })
+def checkout_offers(wallet, category):
+    # The automatic welcome discount takes priority and cannot stack with coupons.
+    if wallet["welcome"]:
+        return {}
+    offers = {}
+    if category in wallet["usual"]:
+        offers["FAVORITE10"] = ("Your usual ride", 10)
+    if wallet["loyalty"]:
+        offers["LOYALTY15"] = ("Frequent renter", 15)
+    for offer in wallet["staff_offers"]:
+        offers[offer["code"]] = (offer["name"], offer["percent"])
     return offers

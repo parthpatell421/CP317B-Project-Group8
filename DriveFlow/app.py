@@ -1,8 +1,6 @@
 
-import os
-import re
-import secrets
 from datetime import date
+from urllib.parse import urlsplit
 from decimal import (
     Decimal,
     InvalidOperation
@@ -15,152 +13,61 @@ from flask import (
     redirect,
     url_for,
     abort,
-    g,
-    session
+    g
 )
-from werkzeug.security import check_password_hash, generate_password_hash
 
-
-from promotion import WELCOME_DISCOUNT_PERCENT, WELCOME_RENTAL_LIMIT, welcome_savings
 
 from database import (
-    initialize_database,
+    initialize_database, wallet_for, apply_coupon,
+    list_staff_offers, create_staff_offer, set_staff_offer_active,
     get_all_cars,
     get_car,
     get_car_reviews,
     create_reservation,
-    get_reservation_by_token,
     get_all_reservations,
     add_car,
     update_car,
     update_car_availability,
-    apply_checkout_coupon,
-    available_coupons,
     simulate_payment,
-    get_latest_simulated_payment,
-    create_customer,
-    get_customer,
-    get_customer_login,
-    get_welcome_rentals_remaining
+    get_catalogue_vehicles,
+    release_pending,
+    get_latest_simulated_payment
 )
+
+from promotion import checkout_offers
+from auth import init_auth, owned_reservation
+from smartmatch import smartmatch
+from catalogue import catalogue_options, filter_vehicles, rental_dates, vehicle_image, CATEGORIES
 
 app = Flask(__name__)
-app.config.update(
-    SECRET_KEY=os.environ.get("DRIVEFLOW_SECRET_KEY") or secrets.token_hex(32),
-    SESSION_COOKIE_SAMESITE="Lax",
-    MAX_CONTENT_LENGTH=64 * 1024,
-)
 
 initialize_database()
-
-
-CUSTOMER_FORM_ENDPOINTS = {
-    "signup", "login", "logout", "reserve_car", "demo_checkout_coupon", "submit_demo_payment",
-}
-
-
-@app.before_request
-def load_customer():
-    # Load the signed-in account and reject customer forms with an invalid CSRF token.
-    customer_id = session.get("customer_id")
-    g.customer = get_customer(customer_id) if customer_id is not None else None
-    g.welcome_remaining = (
-        get_welcome_rentals_remaining(g.customer["email"])
-        if g.customer else WELCOME_RENTAL_LIMIT
-    )
-    if request.method == "POST" and request.endpoint in CUSTOMER_FORM_ENDPOINTS:
-        expected = session.get("csrf_token")
-        submitted = request.form.get("csrf_token", "")
-        if not expected or not secrets.compare_digest(expected.encode(), submitted.encode()):
-            abort(400, "Please reopen the form and try again.")
-
-
-@app.context_processor
-def customer_form_tokens():
-    def csrf_token():
-        if "csrf_token" not in session:
-            session["csrf_token"] = secrets.token_urlsafe(32)
-        return session["csrf_token"]
-
-    return {"csrf_token": csrf_token}
-
-
-def account_destination(car_id):
-    if car_id is not None and get_car(car_id) is not None:
-        return url_for("car_details", car_id=car_id)
-    return url_for("cars")
-
-
-def handle_account_form(signup):
-    # Share validation between signup and login, then remember the account in the session.
-    car_id = request.values.get("car_id", type=int)
-    if g.customer:
-        return redirect(account_destination(car_id))
-
-    error = None
-    email = request.form.get("email", "").strip().lower()
-    name = request.form.get("name", "").strip()
-
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        if signup:
-            if (not name or len(name) > 100 or len(email) > 254
-                    or not re.fullmatch(r"[!-?A-~]+@[!-?A-~]+\.[!-?A-~]+", email)
-                    or email.count("@") != 1 or not 8 <= len(password) <= 128):
-                error = "Enter your name, a valid email, and a password of 8 to 128 characters."
-                customer_id = None
-            else:
-                customer_id = create_customer(name, email, generate_password_hash(password))
-                if customer_id is None:
-                    error = "An account already uses that email. Sign in instead."
-        else:
-            account = get_customer_login(email)
-            customer_id = (
-                account["id"] if account and len(password) <= 128
-                and check_password_hash(account["password_hash"], password) else None
-            )
-            if customer_id is None:
-                error = "That email or password didn't match."
-
-        if customer_id is not None:
-            session.clear()
-            session["customer_id"] = customer_id
-            return redirect(account_destination(car_id))
-
-    return render_template(
-        "customer_account.html", signup=signup, car_id=car_id,
-        error=error, email=email, name=name
-    ), 400 if error else 200
-
-
-@app.route("/signup", methods=["GET", "POST"])
-def signup():
-    return handle_account_form(signup=True)
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    return handle_account_form(signup=False)
-
-
-@app.post("/logout")
-def logout():
-    session.clear()
-    return redirect(url_for("cars"))
-
-
-def customer_reservation(token):
-    # A booking token alone is insufficient: the signed-in account must own this reservation.
-    reservation = get_reservation_by_token(token)
-    if (not g.customer or reservation is None or
-            reservation["customer_email"].strip().lower() != g.customer["email"]):
-        abort(404)
-    return reservation
+init_auth(app)
+app.register_blueprint(smartmatch)
 
 
 @app.template_filter("cad")
 def format_cad(cents):
     return f"CA${cents / 100:,.2f}"
+
+
+@app.context_processor
+def presentation_context():
+    user = g.get("user")
+    welcome_offer = not user or (user["role"] == "customer" and wallet_for(user["id"])["welcome"])
+    name = user["name"].strip() if user else ""
+    return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
+                initials="".join(part[0].upper() for part in name.split()[:2]),
+                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer)
+
+
+@app.template_filter("date_label")
+def date_label(value):
+    try:
+        day = date.fromisoformat(value)
+        return day.strftime("%b") + f" {day.day}, {day.year}"
+    except (ValueError, TypeError):
+        return value or "Not selected"
 
 
 @app.route("/")
@@ -170,53 +77,51 @@ def home():
 
 @app.route("/cars")
 def cars():
-    category = request.args.get("category", "All")
-    allowed_categories = {"All", "SUV", "Sedan", "Minivan"}
-
-    if category not in allowed_categories:
-        category = "All"
-
-    if category == "All":
-        vehicles = get_all_cars()
-    else:
-        vehicles = get_all_cars(category)
-
-    # Show introductory prices to guests and accounts with welcome rentals remaining.
-    welcome_prices = {
-        car["id"]: car["daily_price_cents"] - welcome_savings(car["daily_price_cents"])
-        for car in vehicles if g.welcome_remaining and car["available"] and car["daily_price_cents"] > 0
-    }
-
-    return render_template(
-        "cars.html",
-        cars=vehicles,
-        selected_category=category,
-        welcome_prices=welcome_prices,
-        discount_percent=WELCOME_DISCOUNT_PERCENT,
-        welcome_rentals=WELCOME_RENTAL_LIMIT
-    )
+    try:
+        values, start, end, days, passengers, max_cents, min_rating = catalogue_options(request.args)
+    except ValueError as error:
+        values, start, end, days, passengers, max_cents, min_rating = catalogue_options({})
+        return render_template("cars.html", cars=[], values=values, days=days,
+                               error=str(error)), 400
+    vehicles = filter_vehicles(get_catalogue_vehicles(start, end), values["category"],
+                               passengers, max_cents, min_rating, values["sort"], days)
+    return render_template("cars.html", cars=vehicles, values=values, days=days)
 
 
-def render_reservation_form(car, error=None, form=None):
-    return render_template(
-        "car_details.html",
-        car=car,
-        reviews=get_car_reviews(car["id"]),
-        discount_percent=WELCOME_DISCOUNT_PERCENT,
-        welcome_rentals=WELCOME_RENTAL_LIMIT,
-        form=form or {},
-        error=error
-    )
+def catalogue_back(value, start=None, end=None):
+    if value and not any(c in value for c in ("\\", "\r", "\n")):
+        try:
+            parsed = urlsplit(value)
+            if not parsed.scheme and not parsed.netloc and parsed.path == "/cars" and value.startswith("/cars"):
+                return value
+        except ValueError:
+            pass
+    return url_for("cars", pickup_date=start or "", return_date=end or "")
+
+
+def detail_context(car_id, pickup="", returned="", back="", error=None):
+    car = get_car(car_id)
+    if car is None:
+        abort(404)
+    start, end, days = None, None, None
+    try:
+        start, end, days = rental_dates(pickup, returned)
+    except ValueError as exc:
+        error = error or str(exc)
+    row = next((c for c in get_catalogue_vehicles(start, end) if c["id"] == car_id), None)
+    if row is None:
+        abort(404)
+    return dict(car=row, reviews=get_car_reviews(car_id), start=start or pickup,
+                end=end or returned, days=days,
+                bookable=bool(days and row["available"] and not row["date_conflict"]),
+                back=catalogue_back(back, start, end), error=error)
 
 
 @app.route("/cars/<int:car_id>")
 def car_details(car_id):
-    car = get_car(car_id)
-
-    if car is None:
-        abort(404)
-
-    return render_reservation_form(car)
+    context = detail_context(car_id, request.args.get("pickup_date", ""),
+                             request.args.get("return_date", ""), request.args.get("back", ""))
+    return render_template("car_details.html", **context), 400 if context["error"] else 200
 
 
 # ----------------------------------
@@ -231,12 +136,6 @@ def reserve_car(car_id):
     if car is None:
         abort(404)
 
-    if not g.customer:
-        return redirect(url_for("signup", car_id=car_id))
-
-    name = g.customer["name"]
-    email = g.customer["email"]
-
     pickup = request.form.get(
         "pickup_date", ""
     )
@@ -246,16 +145,20 @@ def reserve_car(car_id):
     )
 
     try:
+        start, end, days = rental_dates(pickup, return_date)
+        if not days:
+            raise ValueError("Choose both rental dates.")
         reservation_id, token = create_reservation(
             car_id,
-            name,
-            email,
+            g.user["id"],
             pickup,
             return_date
         )
 
     except ValueError as error:
-        return render_reservation_form(car, str(error), request.form), 400
+        return render_template("car_details.html", **detail_context(
+            car_id, pickup, return_date, request.form.get("back", ""), str(error)
+        )), 400
 
     return redirect(
         url_for(
@@ -272,12 +175,23 @@ def reserve_car(car_id):
 @app.route("/reservation/<token>")
 def reservation_success(token):
 
-    reservation = customer_reservation(token)
+    reservation = owned_reservation(token)
 
-    return render_template(
-        "reservation_success.html",
-        reservation=reservation
-    )
+    if reservation is None:
+        abort(404)
+
+    if reservation["status"] == "Pending":
+        return redirect(url_for("demo_checkout", token=token))
+    return redirect(url_for("demo_payment_result", token=token))
+
+
+@app.post("/reservation/<token>/release")
+def release_reservation(token):
+    reservation = owned_reservation(token)
+    if not release_pending(token, g.user["id"]):
+        abort(400, "Only pending reservations can be released.")
+    return redirect(url_for("car_details", car_id=reservation["car_id"],
+                            pickup_date=reservation["pickup_date"], return_date=reservation["return_date"]))
 
 
 # ----------------------------------
@@ -322,11 +236,12 @@ def validate_car_form(form):
 @app.route("/admin")
 def admin():
     vehicles = get_all_cars()
-
-    return render_template(
-        "admin.html",
-        cars=vehicles
-    )
+    reservations = get_all_reservations()
+    stats = dict(fleet=len(vehicles), active=sum(c["available"] for c in vehicles),
+                 pending=sum(r["status"] == "Pending" for r in reservations),
+                 confirmed=sum(r["status"] == "Confirmed" for r in reservations),
+                 booked=sum(r["total_cents"] for r in reservations if r["status"] == "Confirmed"))
+    return render_template("admin.html", cars=vehicles, stats=stats)
 
 
 # ----------------------------------
@@ -427,32 +342,66 @@ def admin_reservations():
 # SPRINT 03 - DEMO CHECKOUT
 # ----------------------------------
 
+@app.route("/admin/offers", methods=["GET", "POST"])
+def admin_offers():
+    # Publish offers from the admin area; validate the discount before saving.
+    error = None
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        percent = request.form.get("percent", type=int)
+        if not 1 <= len(name) <= 80 or percent is None or not 1 <= percent <= 100:
+            error = "Enter an offer name and a whole percentage between 1 and 100."
+        else:
+            create_staff_offer(name, percent)
+            return redirect(url_for("admin_offers"))
+    return render_template("admin_offers.html", offers=list_staff_offers(), error=error), 400 if error else 200
+
+
+@app.post("/admin/offers/<int:offer_id>/availability")
+def admin_offer_availability(offer_id):
+    active = request.form.get("active")
+    if active not in ("0", "1"):
+        abort(400)
+    if not set_staff_offer_active(offer_id, int(active)):
+        abort(404)
+    return redirect(url_for("admin_offers"))
+
+
+@app.get("/my-coupons")
+def my_coupons():
+    # Build the coupon wallet from the signed-in customer’s paid booking history.
+    return render_template("my_coupons.html", wallet=wallet_for(g.user["id"]))
+
+
+@app.post("/demo-checkout/<token>/coupon")
+def select_coupon(token):
+    # Check ownership before changing the discount on a pending booking.
+    owned_reservation(token)
+    try:
+        apply_coupon(token, g.user["id"], request.form.get("coupon_code", ""))
+    except ValueError as error:
+        return str(error), 400
+    return redirect(url_for("demo_checkout", token=token))
+
+
 @app.route("/demo-checkout/<token>")
 def demo_checkout(token):
-    reservation = customer_reservation(token)
+    reservation = owned_reservation(token)
+
+    if reservation is None:
+        abort(404)
 
     if reservation["status"] != "Pending":
         return redirect(
             url_for("demo_payment_result", token=token)
         )
 
-    return render_template(
-        "demo_checkout.html",
-        reservation=reservation,
-        coupons=available_coupons(reservation),
-        coupon_error=request.args.get("coupon_error") == "1"
-    )
-
-
-@app.post("/demo-checkout/<token>/coupon")
-def demo_checkout_coupon(token):
-    # Verify ownership before accepting a coupon choice; eligibility is checked in the database.
-    customer_reservation(token)
-    try:
-        apply_checkout_coupon(token, request.form.get("coupon_code", ""))
-    except ValueError:
-        return redirect(url_for("demo_checkout", token=token, coupon_error=1))
-    return redirect(url_for("demo_checkout", token=token))
+    days = (date.fromisoformat(reservation["return_date"]) -
+            date.fromisoformat(reservation["pickup_date"])).days
+    return render_template("demo_checkout.html", reservation=reservation,
+                           days=days, daily_cents=(reservation["total_cents"] + reservation["discount_cents"]) // days if days > 0 else 0,
+                           offers=checkout_offers(wallet_for(g.user["id"]), reservation["category"]),
+                           price_changed=request.args.get("price_changed") == "1")
 
 
 # ----------------------------------
@@ -464,23 +413,16 @@ def demo_checkout_coupon(token):
     methods=["POST"]
 )
 def submit_demo_payment(token):
-    customer_reservation(token)
+    owned_reservation(token)
     outcome = request.form.get("outcome", "")
 
     try:
         result = simulate_payment(token, outcome, request.form.get("reviewed_total_cents"))
+        if result == "PriceChanged":
+            return redirect(url_for("demo_checkout", token=token, price_changed=1))
 
     except ValueError as error:
         return str(error), 400
-
-    if result == "PriceChanged":
-        reservation = customer_reservation(token)
-        return render_template(
-            "demo_checkout.html",
-            reservation=reservation,
-            coupons=available_coupons(reservation),
-            price_changed=True
-        ), 409
 
     return redirect(
         url_for("demo_payment_result", token=token)
@@ -493,7 +435,10 @@ def submit_demo_payment(token):
 
 @app.route("/demo-payment-result/<token>")
 def demo_payment_result(token):
-    reservation = customer_reservation(token)
+    reservation = owned_reservation(token)
+
+    if reservation is None:
+        abort(404)
 
     payment = get_latest_simulated_payment(
         reservation["id"]
@@ -506,6 +451,13 @@ def demo_payment_result(token):
     )
 
 
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+def error_page(error):
+    return render_template("error.html", error=error), error.code
 
 
 if __name__ == "__main__":

@@ -1,173 +1,43 @@
-
 {% extends "base.html" %}
-
-{% block title %}
-DriveFlow | Demo Checkout
-{% endblock %}
-
+{% from '_components.html' import icon,photo,steps,badge with context %}
+{% block title %}DriveFlow | Review & checkout{% endblock %}
 {% block content %}
-
-<main class="page-container">
-
-    <section class="confirmation-card">
-
-        <p class="eyebrow">DRIVEFLOW CHECKOUT</p>
-
-        <h1>Complete Your Rental</h1>
-
-        <p class="demo-notice">
-            DEMONSTRATION ONLY —
-            NO REAL PAYMENT WILL BE PROCESSED
-        </p>
-
-        <div class="confirmation-details">
-
-            <h2>Rental Summary</h2>
-
-            <div class="payment-row">
-                <span>Booking Number</span>
-                <strong>#{{ reservation.id }}</strong>
-            </div>
-
-            <div class="payment-row">
-                <span>Vehicle</span>
-                <strong>
-                    {{ reservation.make }}
-                    {{ reservation.model }}
-                </strong>
-            </div>
-
-            <div class="payment-row">
-                <span>Pickup Date</span>
-                <strong>
-                    {{ reservation.pickup_date }}
-                </strong>
-            </div>
-
-            <div class="payment-row">
-                <span>Return Date</span>
-                <strong>
-                    {{ reservation.return_date }}
-                </strong>
-            </div>
-
-            {% if reservation.discount_cents %}
-                <div class="payment-row">
-                    <span>Rental Subtotal</span>
-                    <strong>{{ (reservation.total_cents + reservation.discount_cents) | cad }}</strong>
-                </div>
-                <div class="payment-row">
-                    <span>{{ "Coupon: " ~ reservation.coupon_code if reservation.coupon_code else "Welcome Discount" }}</span>
-                    <strong>−{{ reservation.discount_cents | cad }}</strong>
-                </div>
-            {% endif %}
-
-            <div class="payment-row payment-total">
-                <span>Total Rental Cost</span>
-                <strong>
-                    {{ reservation.total_cents | cad }}
-                </strong>
-            </div>
-
-        </div>
-
-        {% if coupon_error %}
-            <p class="form-error" role="alert">That coupon isn't available for this rental.</p>
-        {% endif %}
-
-        <!-- Choose one coupon, then submit to recalculate the stored booking total. -->
-        {% if coupons or reservation.coupon_code %}
-            <section class="demo-payment-method">
-                <h2>Your coupons</h2>
-                <p>Choose one offer for this rental. Coupons can’t be combined.</p>
-                <form method="POST" action="{{ url_for('demo_checkout_coupon', token=reservation.access_token) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <label>
-                        <input type="radio" name="coupon_code" value="" {% if not reservation.coupon_code %}checked{% endif %}>
-                        No coupon
-                    </label>
-                    {% for coupon in coupons %}
-                        <p>
-                            <label>
-                                <input type="radio" name="coupon_code" value="{{ coupon.code }}"
-                                       {% if reservation.coupon_code == coupon.code %}checked{% endif %}>
-                                <strong>{{ coupon.name }}: {{ coupon.percent }}% off</strong>
-                                <br>{{ coupon.reason }}
-                            </label>
-                        </p>
-                    {% endfor %}
-                    <button class="primary-button" type="submit">Update coupon</button>
-                </form>
-            </section>
-        {% endif %}
-
-        <div class="demo-payment-method">
-            <h2>Payment Method</h2>
-
-            <p>Demo Visa •••• 4242</p>
-
-            <p class="form-note">
-                This is a fictional payment method.
-                No card numbers or banking information
-                are collected.
-            </p>
-        </div>
-
-        {% if price_changed %}
-            <p class="form-error" role="alert">
-                Your booking total changed. Review the updated amount above
-                before continuing.
-            </p>
-        {% endif %}
-
-        <h2>Choose a Test Outcome</h2>
-
-        <div class="demo-actions">
-
-            <form
-                method="POST"
-                action="{{ url_for(
-                    'submit_demo_payment',
-                    token=reservation.access_token
-                ) }}"
-            >
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="reviewed_total_cents"
-                       value="{{ reservation.total_cents }}">
-                <button
-                    name="outcome"
-                    value="Success"
-                    type="submit"
-                    class="primary-button"
-                >
-                    Simulate Successful Payment
-                </button>
-            </form>
-
-            <form
-                method="POST"
-                action="{{ url_for(
-                    'submit_demo_payment',
-                    token=reservation.access_token
-                ) }}"
-            >
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="reviewed_total_cents"
-                       value="{{ reservation.total_cents }}">
-                <button
-                    name="outcome"
-                    value="Failed"
-                    type="submit"
-                    class="demo-fail-button"
-                >
-                    Simulate Failed Payment
-                </button>
-            </form>
-
-        </div>
-
-    </section>
-
+<main class="container">
+  {{ steps(2) }}
+  <div class="page-heading"><h1>Let's get you on the road, {{ first_name }}.</h1><p>Review your rental before confirming.</p></div>
+  {% if price_changed %}<p class="notice" role="alert">Your discount changed. Review the new total before confirming.</p>{% endif %}
+  {% if offers or reservation.coupon_code %}
+  <form method="post" class="panel padded" action="{{ url_for('select_coupon', token=reservation.access_token) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="field">Apply a coupon
+      <select name="coupon_code">
+        <option value="">No coupon</option>
+        {% for code, (label, percent) in offers.items() %}
+        <option value="{{ code }}" {% if code == reservation.coupon_code %}selected{% endif %}>{{ label }} · {{ percent }}% off</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="button button-outline" type="submit">Update coupon</button>
+    <a href="{{ url_for('my_coupons') }}">My Coupons</a>
+  </form>
+  {% endif %}
+  <form class="detail-grid" method="post" action="{{ url_for('submit_demo_payment', token=reservation.access_token) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="reviewed_total_cents" value="{{ reservation.total_cents }}">
+    <div class="detail-main">
+      <section class="panel padded"><h2>Your selected vehicle</h2><div class="checkout-vehicle">{{ photo(reservation) }}<div><h3>{{ reservation.make }} {{ reservation.model }}</h3><p class="muted">{{ reservation.category }} · {{ reservation.seats }} seats</p><dl class="breakdown"><dt>Pickup</dt><dd>{{ reservation.pickup_date|date_label }}</dd><dt>Return</dt><dd>{{ reservation.return_date|date_label }}</dd><dt>Rental duration</dt><dd>{{ days }} days</dd></dl></div></div></section>
+      <section class="panel padded"><h2>Booking contact</h2><div class="contact-row"><span class="avatar big">{{ initials }}</span><div><strong>{{ reservation.customer_name }}</strong><p class="muted">{{ reservation.customer_email }}</p><p class="small muted">Your account details will be used for this reservation.</p></div></div></section>
+      <section class="panel padded"><h2>Demo payment</h2><p class="notice">{{ icon('alert') }} This is a simulated payment. No real charges or card details.</p><label class="choice demo-choice"><input type="radio" name="outcome" value="Success" checked required> Simulate successful payment <span class="status status-confirmed">Demo</span></label><label class="choice demo-choice"><input type="radio" name="outcome" value="Failed"> Simulate declined payment <span class="status">Demo</span></label></section>
+    </div>
+    <aside class="panel padded booking-card">
+      <h2>Rental summary</h2><dl class="breakdown"><dt>Daily rate</dt><dd>{{ daily_cents|cad }}</dd><dt>Rental duration</dt><dd>{{ days }} days</dd><dt>Rental subtotal</dt><dd>{{ (reservation.total_cents + reservation.discount_cents)|cad }}</dd>{% if reservation.discount_cents %}<dt>{{ 'Coupon savings' if reservation.coupon_code else 'Welcome savings' }}</dt><dd>−{{ reservation.discount_cents|cad }}</dd>{% endif %}</dl>
+      <div class="total"><span>Total</span><strong>{{ reservation.total_cents|cad }}</strong></div>
+      <p class="notice">{{ icon('clock',18) }} Pending confirmation</p>
+      {% if reservation.hold_expires_at %}<p class="small muted">Your hold expires at {{ reservation.hold_expires_at }} UTC.</p>{% endif %}
+      <button class="button button-primary full" type="submit">Confirm reservation {{ icon('arrow') }}</button>
+      <p class="small muted center">Your booking is confirmed only after a successful simulation. Base rental only.</p>
+    </aside>
+  </form>
+  <form class="release-form" method="post" action="{{ url_for('release_reservation', token=reservation.access_token) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">{{ icon('back') }} Release hold &amp; change dates</button><span class="muted small">This cancels only the pending reservation.</span></form>
 </main>
-
 {% endblock %}

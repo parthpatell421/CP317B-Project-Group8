@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}DriveFlow | My Coupons{% endblock %}
+{% block content %}
+<main class="container">
+  <div class="page-heading"><h1>My Coupons</h1><p>See what you can use on your next rental. Offers can’t be combined.</p></div>
+  <section class="panel padded">
+    <h2>Welcome · 20% off</h2>
+    <p><strong>{{ "1 use left" if wallet.welcome else "0 uses left" }}</strong> · Applies automatically to your first paid rental.</p>
+  </section>
+  <section class="panel padded">
+    <h2>Your usual ride · 10% off</h2>
+    <p><strong>{{ 1 if wallet.usual else 0 }} available</strong>{% if wallet.usual %} · Eligible categories: {{ wallet.usual|join(', ') }}{% endif %}</p>
+    <p>Earn this one-time coupon for a frequently rented category after your welcome offer.</p>
+  </section>
+  <section class="panel padded">
+    <h2>Frequent renter · 15% off</h2>
+    <p><strong>{{ wallet.loyalty }} available</strong> · {{ wallet.next_reward }} more paid rental{{ '' if wallet.next_reward == 1 else 's' }} until your next reward.</p>
+  </section>
+  <section class="panel padded">
+    <h2>Special offers</h2>
+    <p><strong>{{ wallet.staff_offers|length }} available</strong>{% if wallet.welcome and wallet.staff_offers %} · Use these after your first paid rental.{% endif %}</p>
+    {% for offer in wallet.staff_offers %}
+    <p>{{ offer.name }} · {{ offer.percent }}% off · One use</p>
+    {% else %}
+    <p>No special offers available right now.</p>
+    {% endfor %}
+  </section>
+  <a class="button button-primary" href="{{ url_for('cars') }}">Browse cars</a>
+</main>
+{% endblock %}
