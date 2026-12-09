@@ -382,7 +382,7 @@ def admin_prices():
                 source = "reefapi" if action == "apply_live" else "rent_trip"
                 if not saved or saved.get("source") != source or saved["expires"] < time():
                     raise ValueError("Preview the rates again before applying them.")
-                # Tie the live Apply button to the exact quote the admin reviewed.
+                # Tie the Apply button to the live rate preview the admin reviewed.
                 if source == "reefapi" and request.form.get("preview_token") != saved["token"]:
                     raise ValueError("This price preview is out of date. Search for live rates again.")
                 chosen = set(request.form.getlist("car_id"))
@@ -419,7 +419,7 @@ def admin_prices():
                 quote_token = None
                 suggested = report["suggested_daily"]
                 current = car["daily_price_cents"]
-                if report.get("exact_count", 0) and suggested and suggested != current:
+                if suggested and suggested != current:
                     quote_token = token_urlsafe(16)
                     session["price_preview"] = {
                         "expires": time() + 300, "source": "reefapi", "token": quote_token,

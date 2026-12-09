@@ -133,16 +133,26 @@ def compare_live_vehicle(offers, car, start, end):
                 continue
             if key not in group or cents < group[key][2]:
                 group[key] = quote
-    # Use other makes as references only; keep their totals out of the suggested rate.
-    exact_quotes = list(exact.values())
-    suggestion = (median_cents([q[2] for q in exact_quotes]) + days // 2) // days if exact_quotes else None
+    # Use one quote per supplier so extra listings from one company do not skew the median.
+    if exact:
+        pricing_quotes = exact
+    else:
+        pricing_quotes = same_make.copy()
+        for supplier, quote in alternatives.items():
+            if supplier not in pricing_quotes or quote[2] < pricing_quotes[supplier][2]:
+                pricing_quotes[supplier] = quote
+    suggestion = (
+        (median_cents([q[2] for q in pricing_quotes.values()]) + days // 2) // days
+        if pricing_quotes else None
+    )
     return {"location": "Waterloo, Ontario", "pickup": start.isoformat(),
             "return": end.isoformat(), "category": car["category"], "days": days,
             "vehicle": f"{car['make']} {car['model']}", "base_total": car["daily_price_cents"] * days,
             "quotes": sorted({**same_make, **exact}.values(), key=lambda quote: (not quote[3], quote[2])),
             "offer_count": len(offers),
             "alternatives": sorted(alternatives.values(), key=lambda quote: quote[2])[:10] if not exact else [],
-            "suggested_daily": suggestion, "exact_count": len(exact_quotes)}
+            "suggested_daily": suggestion, "exact_count": len(exact),
+            "pricing_count": len(pricing_quotes)}
 
 
 class QuotePageText(HTMLParser):

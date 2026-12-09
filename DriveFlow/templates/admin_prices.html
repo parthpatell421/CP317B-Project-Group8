@@ -47,7 +47,7 @@
     </section>
     <section class="panel padded">
       <h2>Live competitor search · ReefAPI</h2>
-      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. Search first, then choose whether to apply an exact-model suggestion.</p>
+      <p>Search date-specific Waterloo-area quotes across rental brands. Requires a ReefAPI key configured on the server. Search first, then choose whether to apply a suggested rate.</p>
       <details>
         <summary>How to set up live search</summary>
         <ol>
@@ -82,7 +82,7 @@
       {% else %}<li>No same-make quotes were returned for these dates.</li>{% endfor %}</ul>
       {% if report.alternatives %}
       <h4>Comparable category · other makes</h4>
-      <p>These are market references. A provider class such as “Intermediate” may include different body styles.</p>
+      <p>These vehicles may be different from yours. A provider class such as “Intermediate” may include different body styles.</p>
       <ul>{% for supplier, vehicle, total, category in report.alternatives %}
         <li>{{ supplier }} · {{ vehicle }} · {{ category }} · {{ total|cad }}</li>
       {% endfor %}</ul>
@@ -91,8 +91,10 @@
       {% endif %}
       {% if report.suggested_daily is not none %}
         <p><strong>Suggested daily rate: {{ report.suggested_daily|cad }}</strong>
-          · Median reported total from {{ report.exact_count }} same-model supplier quote(s), divided by {{ report.days }} rental day(s).
-          Fees may be included in the quote. Review before applying.</p>
+          · {% if report.exact_count %}Exact model{% else %}Comparable category (no exact model found){% endif %}</p>
+        <p>Median of the lowest qualifying total per supplier ({{ report.pricing_count }} suppliers), divided by {{ report.days }} rental day(s).
+          {% if not report.exact_count %}This rate can include other makes and models.{% endif %}
+          Fees may be included in the quotes. Review before applying.</p>
         {% if live_quote_token %}
         <form method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -104,7 +106,7 @@
         {% elif report.suggested_daily == live_car.daily_price_cents %}
         <p>This already matches your current daily rate.</p>
         {% endif %}
-      {% else %}<p>No exact-model quote was returned, so there’s no suggested rate.</p>{% endif %}
+      {% else %}<p>No exact or comparable category quote was found, so there’s no suggested rate.</p>{% endif %}
       {% else %}<p>The provider returned no offers for Waterloo on these dates. Try different dates.</p>{% endif %}
       {% endif %}
     </section>

@@ -161,9 +161,10 @@ ReefAPI account. Restart the app, sign in as an administrator and open
 search requests Waterloo, Ontario, with city rather than airport preference,
 10 a.m. local pickup and return, and CAD quotes for a Canadian resident aged 35.
 The page shows the offer count before filtering and puts exact matches first.
-If there is no exact match, it can show comparable categories from other makes
-as references. Only exact model quotes without an “or similar” label contribute
-to the suggested daily rate: the median of the lowest exact total per supplier,
-divided by the rental days. Review the old and new rates, then select **Apply
-suggested rate** to update the vehicle's catalogue price. The preview expires
-after five minutes. Existing bookings keep their totals.
+The suggestion uses exact models when available. If none are found, it uses
+quotes in a comparable category, which can include other makes and models.
+Listings marked “or similar” do not count as exact models. In either case,
+the suggested daily rate is the median of the lowest qualifying total per
+supplier, divided by rental days. Review the old and new rates, then select
+**Apply suggested rate** to update the vehicle's catalogue price. The preview
+expires after five minutes. Existing bookings keep their totals.

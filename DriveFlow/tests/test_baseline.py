@@ -310,7 +310,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
             self.assertEqual(database.get_car(2)["daily_price_cents"], 46000)
             self.assertEqual(database.get_reservation_by_token(token)["total_cents"], quoted)
 
-    def test_live_price_results_preserve_selected_vehicle(self):
+    def test_live_category_price_can_be_reviewed_and_applied(self):
         from auth import create_user
         create_user("Staff", "live@example.test", "staff-pass", role="admin")
         self.post("/login", {"email": "live@example.test", "password": "staff-pass"})
@@ -323,6 +323,10 @@ class DriveFlowBaselineTests(unittest.TestCase):
              "vehicle": {"name": "Toyota RAV4", "category": "Compact SUV"}},
             {"supplier": {"name": "Rental B"}, "price": {"currency": "USD", "amount": 100},
              "vehicle": {"name": "Nissan Rogue", "category": "SUV"}},
+            {"supplier": {"name": "Rental A"}, "price": {"currency": "CAD", "amount": 380},
+             "vehicle": {"name": "Ford Escape", "category": "SUV"}},
+            {"supplier": {"name": "Rental C"}, "price": {"currency": "CAD", "amount": 220},
+             "vehicle": {"name": "Hyundai Tucson", "category": "SUV"}},
         ]
         report = compare_live_vehicle(offers, database.get_car(1),
                                       date.fromisoformat(pickup), date.fromisoformat(returned))
@@ -333,12 +337,20 @@ class DriveFlowBaselineTests(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'<option value="1" selected>', response.data)
-        self.assertIn(b"returned <strong>2</strong> offer(s)", response.data)
+        self.assertIn(b"returned <strong>4</strong> offer(s)", response.data)
         self.assertIn(b"Toyota RAV4", response.data)
         self.assertNotIn(b"Nissan Rogue", response.data)
-        self.assertIn(b"no suggested rate", response.data)
-        self.assertNotIn(b'value="apply_live"', response.data)
+        self.assertIn(b"Comparable category (no exact model found)", response.data)
+        self.assertIn(b'value="apply_live"', response.data)
         self.assertIn(b"Waterloo, Ontario", response.data)
+        self.assertIn(b"Suggested daily rate: CA$100.00", response.data)
+        with self.client.session_transaction() as state:
+            token = state["price_preview"]["token"]
+        applied = self.post("/admin/prices", {
+            "action": "apply_live", "car_id": "1", "preview_token": token,
+        })
+        self.assertEqual(applied.status_code, 302)
+        self.assertEqual(database.get_car(1)["daily_price_cents"], 10000)
 
     def test_reefapi_apply_updates_only_the_reviewed_catalogue_rate(self):
         from auth import create_user
@@ -360,6 +372,8 @@ class DriveFlowBaselineTests(unittest.TestCase):
         report = compare_live_vehicle([
             {"supplier": {"name": "Example"}, "price": {"currency": "CAD", "amount": 200},
              "vehicle": {"name": f"{car['make']} {car['model']}", "category": car["category"]}},
+            {"supplier": {"name": "Alternative"}, "price": {"currency": "CAD", "amount": 40},
+             "vehicle": {"name": "Toyota Corolla", "category": car["category"]}},
         ], car, start, end)
         with patch("app.live_market_report", return_value=report):
             preview = self.post("/admin/prices", {
