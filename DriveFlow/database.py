@@ -8,7 +8,11 @@ from pathlib import Path
 from promotion import checkout_offers, coupon_wallet, savings
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE = BASE_DIR / "driveflow.db"
+DATABASE = Path(os.environ.get(
+    "DRIVEFLOW_DATABASE_PATH",
+    str(BASE_DIR / "driveflow.db")
+))
+DATABASE.parent.mkdir(parents=True, exist_ok=True)
 
 
 def get_connection():
