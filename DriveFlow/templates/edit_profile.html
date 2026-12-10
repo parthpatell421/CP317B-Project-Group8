@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% from '_components.html' import icon with context %}
+
+{% block title %}
+DriveFlow | Edit profile
+{% endblock %}
+
+{% block content %}
+
+<main class="container profile-layout">
+
+    <section class="panel profile-card">
+
+        <p class="eyebrow">
+            YOUR DRIVEFLOW ACCOUNT
+        </p>
+
+        <h1>Edit your profile.</h1>
+
+        <p class="muted">
+            Keep your personal information up to date.
+        </p>
+
+        {% if error %}
+
+            <p class="notice error" role="alert">
+                {{ error }}
+            </p>
+
+        {% endif %}
+
+        <form method="post"
+              action="{{ url_for('auth.edit_profile') }}"
+              class="form-stack">
+
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label class="field">
+
+                Full name
+
+                <input
+                    name="name"
+                    value="{{ request.form.get(
+                        'name', current_user.name
+                    ) }}"
+                    autocomplete="name"
+                    maxlength="100"
+                    required
+                >
+
+            </label>
+
+            <label class="field">
+
+                Email address
+
+                <input
+                    name="email"
+                    type="email"
+                    value="{{ request.form.get(
+                        'email', current_user.email
+                    ) }}"
+                    autocomplete="email"
+                    maxlength="254"
+                    required
+                >
+
+            </label>
+
+            <label class="field">
+
+                Phone number
+
+                <span class="phone-input">
+
+                    <span class="country-code">
+                        🇨🇦 +1
+                    </span>
+
+                    <input
+                        type="tel"
+                        id="phone_number"
+                        name="phone_number"
+                        value="{{ request.form.get(
+                            'phone_number',
+                            current_user.phone_number[2:]
+                            if current_user.phone_number.startswith('+1')
+                            else current_user.phone_number
+                        ) }}"
+                        placeholder="(519) 555-0123"
+                        autocomplete="tel-national"
+                        inputmode="numeric"
+                        maxlength="14"
+                        required
+                    >
+
+                </span>
+
+            </label>
+
+            <hr class="profile-divider">
+
+            <label class="field">
+
+                Current password
+
+                <input
+                    name="current_password"
+                    type="password"
+                    autocomplete="current-password"
+                    maxlength="128"
+                    required
+                >
+
+            </label>
+
+            <p class="muted small">
+
+                Enter your current password to
+                confirm your account changes.
+
+            </p>
+
+            <button type="submit"
+                    class="button button-primary full">
+
+                Save changes {{ icon('arrow') }}
+
+            </button>
+
+            <a href="{{ url_for('auth.my_reservations') }}"
+               class="button button-outline full">
+
+                Cancel
+
+            </a>
+
+        </form>
+
+    </section>
+
+</main>
+
+{% endblock %}

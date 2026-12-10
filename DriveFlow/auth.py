@@ -9,8 +9,17 @@ from urllib.parse import urlsplit
 
 import click
 from dotenv import load_dotenv
-from flask import (Blueprint, abort, g, redirect, render_template,
-                   request, session, url_for)
+from flask import (
+    Blueprint,
+    abort,
+    g,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+    flash
+)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import database
@@ -19,7 +28,7 @@ auth = Blueprint("auth", __name__)
 CUSTOMER_ROUTES = {
     "reserve_car", "reservation_success", "demo_checkout",
     "submit_demo_payment", "demo_payment_result", "auth.my_reservations",
-    "car_details", "release_reservation", "my_coupons", "select_coupon",
+    "car_details", "release_reservation", "my_coupons", "select_coupon", "auth.edit_profile",
 }
 
 
@@ -46,6 +55,58 @@ def normalize_phone_number(phone_number):
         )
 
     return "+1" + digits
+
+# ----------------------------------
+# UPDATE CUSTOMER INFORMATION
+# ----------------------------------
+
+def update_user(user_id, name, email, phone_number):
+
+    name = name.strip()
+    email = email.strip().lower()
+
+    if not name or len(name) > 100:
+        raise ValueError("Enter a valid name.")
+
+    if len(email) > 254 or not re.fullmatch(
+        r"[^\s@]+@[^\s@]+\.[^\s@]+", email
+    ):
+        raise ValueError("Enter a valid email address.")
+
+    phone_number = normalize_phone_number(
+        phone_number
+    )
+
+    try:
+
+        with database.get_connection() as conn:
+
+            cursor = conn.execute("""
+                UPDATE users
+                SET name = ?,
+                    email = ?,
+                    phone_number = ?
+                WHERE id = ?
+                    AND role = 'customer'
+                    AND active = 1
+            """, (
+                name,
+                email,
+                phone_number,
+                user_id
+            ))
+
+            if cursor.rowcount != 1:
+                raise ValueError(
+                    "Customer account not found."
+                )
+
+    except sqlite3.IntegrityError:
+
+        raise ValueError(
+            "An account with that email already exists."
+        ) from None
+
 
 
 def create_user(
@@ -284,3 +345,73 @@ def my_reservations():
             WHERE user_id = ? ORDER BY reservations.id DESC
         """, (g.user["id"],)).fetchall()
     return render_template("my_reservations.html", reservations=reservations)
+
+
+# ----------------------------------
+# EDIT CUSTOMER PROFILE
+# ----------------------------------
+
+@auth.route("/account/edit", methods=["GET", "POST"])
+def edit_profile():
+
+    error = None
+
+    if request.method == "POST":
+
+        name = request.form.get("name", "")
+        email = request.form.get("email", "")
+        phone_number = request.form.get(
+            "phone_number", ""
+        )
+
+        current_password = request.form.get(
+            "current_password", ""
+        )
+
+        with database.get_connection() as conn:
+
+            user = conn.execute("""
+                SELECT * FROM users
+                WHERE id = ?
+                    AND active = 1
+                    AND role = 'customer'
+            """, (g.user["id"],)).fetchone()
+
+        if (
+            user is None
+            or len(current_password) > 128
+            or not check_password_hash(
+                user["password_hash"],
+                current_password
+            )
+        ):
+
+            error = "Incorrect current password."
+
+        else:
+
+            try:
+
+                update_user(
+                    g.user["id"],
+                    name,
+                    email,
+                    phone_number
+                )
+
+                flash(
+                    "Your account information has been updated."
+                )
+
+                return redirect(
+                    url_for("auth.my_reservations")
+                )
+
+            except ValueError as exc:
+
+                error = str(exc)
+
+    return render_template(
+        "edit_profile.html",
+        error=error
+    ), 400 if error else 200

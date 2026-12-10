@@ -32,6 +32,9 @@
           <a href="{{ url_for('admin') }}">Management dashboard</a><a href="{{ url_for('admin_reservations') }}">Staff reservations</a>
           {% else %}
           <a href="{{ url_for('auth.my_reservations') }}">My reservations</a>
+          <a href="{{ url_for('auth.edit_profile') }}">
+              Edit profile
+          </a>
           <a href="{{ url_for('my_coupons') }}">My Coupons</a>
           {% endif %}
           <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form>

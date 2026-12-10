@@ -3,8 +3,117 @@
 {% block title %}DriveFlow | My reservations{% endblock %}
 {% block content %}
 <main class="container">
+  {% with messages = get_flashed_messages() %}
+
+      {% for message in messages %}
+
+          <div class="profile-success-message"
+              role="status">
+
+              ✓ {{ message }}
+
+          </div>
+
+      {% endfor %}
+
+  {% endwith %}
   <div class="page-heading"><p class="eyebrow">YOUR DRIVEFLOW ACCOUNT</p><h1 class="welcome-heading">Welcome back, {{ first_name }}.</h1><p>Here are your journeys, all in one place.</p></div>
-  <div class="account-summary panel"><span class="avatar big">{{ initials }}</span><div><strong>{{ current_user.name }}</strong><p class="muted">{{ current_user.email }}</p></div><a class="button button-primary" href="{{ url_for('cars') }}">Plan another trip {{ icon('arrow') }}</a></div>
+
+  <!-- ACCOUNT INFORMATION -->
+
+  <section class="panel profile-summary">
+
+      <div class="profile-summary-header">
+
+          <div class="profile-identity">
+
+              <span class="avatar big">
+                  {{ initials }}
+              </span>
+
+              <div>
+
+                  <h2>Account information</h2>
+
+                  <p class="muted">
+                      Manage your personal details.
+                  </p>
+
+              </div>
+
+          </div>
+
+          <a href="{{ url_for('auth.edit_profile') }}"
+            class="button button-outline">
+
+              Edit profile
+
+          </a>
+
+      </div>
+
+      <div class="profile-information-grid">
+
+          <div>
+
+              <p class="muted small">Full name</p>
+
+              <strong>
+                  {{ current_user.name }}
+              </strong>
+
+          </div>
+
+          <div>
+
+              <p class="muted small">Email address</p>
+
+              <strong>
+                  {{ current_user.email }}
+              </strong>
+
+          </div>
+
+          <div>
+
+              <p class="muted small">Phone number</p>
+
+              <strong>
+
+                  {% if current_user.phone_number.startswith('+1')
+                        and current_user.phone_number | length == 12 %}
+
+                      +1 ({{ current_user.phone_number[2:5] }})
+                      {{ current_user.phone_number[5:8] }}-{{ current_user.phone_number[8:] }}
+
+                  {% elif current_user.phone_number %}
+
+                      {{ current_user.phone_number }}
+
+                  {% else %}
+
+                      Not provided
+
+                  {% endif %}
+
+              </strong>
+
+          </div>
+
+      </div>
+
+      <div class="profile-summary-actions">
+
+          <a class="button button-primary"
+            href="{{ url_for('cars') }}">
+
+              Plan another trip {{ icon('arrow') }}
+
+          </a>
+
+      </div>
+
+  </section>
   <div class="section-title"><h2>My reservations</h2><span class="muted">{{ reservations|length }} bookings</span></div>
   <div class="booking-list">
     {% for booking in reservations %}<article class="panel booking-row">{{ photo(booking) }}<div><span class="muted small">#{{ booking.id }}</span><h3>{{ booking.make }} {{ booking.model }}</h3><p class="muted">{{ booking.pickup_date|date_label }} → {{ booking.return_date|date_label }}</p>{{ badge(booking.status) }}</div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a></div></article>

@@ -2458,3 +2458,117 @@ strong, b,
     min-width: 0;
     width: 100%;
 }
+
+
+/* =====================================
+   CUSTOMER PROFILE MANAGEMENT
+===================================== */
+
+.profile-layout {
+    display: flex;
+    justify-content: center;
+    padding-top: 40px;
+    padding-bottom: 60px;
+}
+
+.profile-card {
+    width: 100%;
+    max-width: 540px;
+    padding: 32px;
+}
+
+.profile-card h1 {
+    margin: 12px 0;
+}
+
+.profile-card .form-stack {
+    margin-top: 25px;
+}
+
+.profile-divider {
+    border: none;
+    border-top: 1px solid currentColor;
+    opacity: 0.15;
+    width: 100%;
+    margin: 10px 0;
+}
+
+.profile-summary {
+    padding: 25px;
+    margin-bottom: 32px;
+}
+
+.profile-summary-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+}
+
+.profile-identity {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.profile-identity h2 {
+    font-size: 20px;
+    margin: 0 0 5px;
+}
+
+.profile-identity p {
+    margin: 0;
+}
+
+.profile-information-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+}
+
+.profile-information-grid p {
+    margin: 0 0 8px;
+}
+
+.profile-information-grid strong {
+    overflow-wrap: anywhere;
+}
+
+.profile-summary-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 25px;
+}
+
+.profile-success-message {
+    background: rgba(75, 160, 85, 0.15);
+    border: 1px solid rgba(75, 160, 85, 0.4);
+    padding: 16px 20px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+@media (max-width: 768px) {
+
+    .profile-information-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-card {
+        padding: 22px;
+    }
+
+    .profile-summary-actions {
+        justify-content: stretch;
+    }
+
+    .profile-summary-actions .button {
+        width: 100%;
+    }
+
+}
