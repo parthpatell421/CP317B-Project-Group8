@@ -31,3 +31,53 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (document.querySelector('[data-scroll-review]')) document.getElementById('reviews')?.scrollIntoView();
 });
+
+// Automatic phone number formatting
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    const input = document.getElementById(
+        "phone_number"
+    );
+
+    if (!input) return;
+
+    function formatPhone() {
+
+        let digits = input.value.replace(/\D/g, "");
+
+        if (
+            digits.length === 11 &&
+            digits.startsWith("1")
+        ) {
+            digits = digits.slice(1);
+        }
+
+        digits = digits.slice(0, 10);
+
+        if (digits.length > 6) {
+
+            input.value =
+                "(" + digits.slice(0, 3) + ") " +
+                digits.slice(3, 6) + "-" +
+                digits.slice(6);
+
+        } else if (digits.length > 3) {
+
+            input.value =
+                "(" + digits.slice(0, 3) + ") " +
+                digits.slice(3);
+
+        } else {
+
+            input.value = digits;
+
+        }
+
+    }
+
+    input.addEventListener("input", formatPhone);
+
+    formatPhone();
+
+});

@@ -23,26 +23,88 @@ CUSTOMER_ROUTES = {
 }
 
 
-def create_user(name, email, password, role="customer"):
+def normalize_phone_number(phone_number):
+
+    phone_number = phone_number.strip()
+
+    if not re.fullmatch(
+        r"\+?[0-9() -]+",
+        phone_number
+    ):
+        raise ValueError(
+            "Enter a valid phone number."
+        )
+
+    digits = re.sub(r"\D", "", phone_number)
+
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+
+    if len(digits) != 10:
+        raise ValueError(
+            "Phone number must contain 10 digits."
+        )
+
+    return "+1" + digits
+
+
+def create_user(
+    name, email, password,
+    role="customer", phone_number=None
+):
+
     name = name.strip()
     email = email.strip().lower()
+
     if not name or len(name) > 100:
         raise ValueError("Enter a valid name.")
-    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+
+    if len(email) > 254 or not re.fullmatch(
+        r"[^\s@]+@[^\s@]+\.[^\s@]+", email
+    ):
         raise ValueError("Enter a valid email address.")
+
     if not 8 <= len(password) <= 128:
-        raise ValueError("Password must contain 8 to 128 characters.")
+        raise ValueError(
+            "Password must contain 8 to 128 characters."
+        )
+
     if role not in ("customer", "admin"):
         raise ValueError("Invalid account role.")
+
+    if phone_number is not None:
+        phone_number = normalize_phone_number(
+            phone_number
+        )
+    else:
+        phone_number = ""
+
     try:
         with database.get_connection() as conn:
-            cursor = conn.execute(
-                "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
-                (name, email, generate_password_hash(password), role),
-            )
+
+            cursor = conn.execute("""
+                INSERT INTO users (
+                    name,
+                    email,
+                    password_hash,
+                    role,
+                    phone_number
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                name,
+                email,
+                generate_password_hash(password),
+                role,
+                phone_number
+            ))
+
             return cursor.lastrowid
+
     except sqlite3.IntegrityError:
-        raise ValueError("An account with that email already exists.") from None
+        raise ValueError(
+            "An account with that email already exists."
+        ) from None
 
 
 def find_user(email):
@@ -81,7 +143,7 @@ def init_auth(app):
         if session.get("user_id") is not None:
             with database.get_connection() as conn:
                 g.user = conn.execute(
-                    "SELECT id, name, email, role FROM users WHERE id = ? AND active = 1",
+                    "SELECT id, name, email, role, phone_number FROM users WHERE id = ? AND active = 1",
                     (session["user_id"],),
                 ).fetchone()
             if g.user is None:
@@ -146,20 +208,50 @@ def start_session(user):
 
 @auth.route("/register", methods=["GET", "POST"])
 def register():
+
     error = None
+
     if request.method == "POST":
+
         name = request.form.get("name", "")
         email = request.form.get("email", "")
+        phone_number = request.form.get("phone_number", "")
         password = request.form.get("password", "")
-        if password != request.form.get("confirm_password", ""):
+
+        if password != request.form.get(
+            "confirm_password", ""
+        ):
+
             error = "Passwords must match."
+
         else:
+
             try:
-                create_user(name, email, password)
+
+                phone_number = normalize_phone_number(
+                    phone_number
+                )
+
+                create_user(
+                    name,
+                    email,
+                    password,
+                    phone_number=phone_number
+                )
+
                 return start_session(find_user(email))
+
             except ValueError as exc:
+
                 error = str(exc)
-    return render_template("account.html", registering=True, error=error, next_url=safe_next(request.values.get("next"))), 400 if error else 200
+
+    return render_template(
+        "account.html",
+        registering=True,
+        error=error,
+        next_url=safe_next(request.values.get("next"))
+    ), 400 if error else 200
+
 
 
 @auth.route("/login", methods=["GET", "POST"])

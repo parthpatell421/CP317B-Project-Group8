@@ -2432,3 +2432,29 @@ strong, b,
 .table-wrapper th {
     letter-spacing: normal;
 }
+
+
+/* CUSTOMER PHONE NUMBER */
+
+.phone-input {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.country-code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.phone-input input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+}

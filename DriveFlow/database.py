@@ -92,8 +92,25 @@ def initialize_database():
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL CHECK(role IN ('customer', 'admin')),
                 active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1))
+                )
+            """)
+
+        # Customer phone number migration
+        user_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(users)"
             )
-        """)
+        }
+
+        if "phone_number" not in user_columns:
+            conn.execute("""
+                ALTER TABLE users
+                ADD COLUMN phone_number TEXT
+                NOT NULL DEFAULT ''
+            """)
+
+        
         conn.execute("""
             CREATE TABLE IF NOT EXISTS staff_offers (
                 id INTEGER PRIMARY KEY,
