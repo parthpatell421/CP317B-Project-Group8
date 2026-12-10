@@ -2,6 +2,7 @@
 from datetime import date
 import secrets
 import sqlite3
+import os
 from pathlib import Path
 
 from promotion import checkout_offers, coupon_wallet, savings
