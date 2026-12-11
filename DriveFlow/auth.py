@@ -204,7 +204,12 @@ def init_auth(app):
         if session.get("user_id") is not None:
             with database.get_connection() as conn:
                 g.user = conn.execute(
-                    "SELECT id, name, email, role, phone_number FROM users WHERE id = ? AND active = 1",
+                    """
+                    SELECT id, name, email, role, phone_number,
+                        membership_tier, membership_expiry
+                    FROM users
+                    WHERE id = ? AND active = 1
+                    """,
                     (session["user_id"],),
                 ).fetchone()
             if g.user is None:

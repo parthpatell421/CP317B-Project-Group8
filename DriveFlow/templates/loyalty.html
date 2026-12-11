@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% from '_components.html' import icon with context %}
+
+{% block title %}
+DriveFlow | Loyalty
+{% endblock %}
+
+{% block content %}
+
+<main class="container loyalty-page">
+
+    <!-- LOYALTY HERO -->
+
+    <section class="loyalty-hero">
+
+        <p class="loyalty-eyebrow">
+            DRIVEFLOW LOYALTY
+        </p>
+
+        <h1>Every journey. More rewards.</h1>
+
+        <p>
+            Unlock exclusive savings and greater
+            flexibility with a DriveFlow membership.
+        </p>
+
+        {% if current_user
+              and current_user.role == 'customer' %}
+
+            <div class="loyalty-current-tier">
+
+                Your membership:
+                <strong>{{ active_membership }}</strong>
+
+            </div>
+
+        {% endif %}
+
+    </section>
+
+
+    <!-- MEMBERSHIP PLANS -->
+
+    <div class="section-title">
+
+        <h2>Find your membership.</h2>
+
+    </div>
+
+    <p class="muted">
+
+        Choose the benefits that fit your journeys.
+
+    </p>
+
+    <div class="loyalty-grid">
+
+        {% for tier in ["Silver", "Gold", "Platinum"] %}
+
+        {% set plan = membership_plans[tier] %}
+
+        <article class="panel loyalty-card {{ tier | lower }}">
+
+            <div class="loyalty-symbol">
+
+                {% if tier == "Silver" %}
+                    ◆
+                {% elif tier == "Gold" %}
+                    ◆◆
+                {% else %}
+                    ◆◆◆
+                {% endif %}
+
+            </div>
+
+            <h2>{{ tier }}</h2>
+
+            <div class="loyalty-price">
+
+                {{ plan.price_cents | cad }}
+
+                <span>/ month</span>
+
+            </div>
+
+            <div class="loyalty-discount">
+
+                {{ plan.discount }}% OFF
+
+            </div>
+
+            <p class="muted center">
+                Eligible vehicle rentals
+            </p>
+
+            <hr class="loyalty-divider">
+
+            <ul class="loyalty-benefits">
+
+                <li>
+                    <span>✓</span>
+                    Automatic rental discounts
+                </li>
+
+                <li>
+                    <span>✓</span>
+                    Free cancellation with at least
+                    {{ plan.cancellation_hours }}
+                    hours' notice
+                </li>
+
+                <li>
+                    <span>✓</span>
+                    Personal savings tracking
+                </li>
+
+                <li>
+                    <span>✓</span>
+                    Access to existing eligible offers
+                </li>
+
+            </ul>
+
+            {% if current_user
+                  and current_user.role == 'customer' %}
+
+                {% if active_membership == tier %}
+
+                    <button class="loyalty-choose"
+                            disabled>
+
+                        Current membership
+
+                    </button>
+
+                {% else %}
+
+                    <button class="loyalty-choose"
+                            disabled>
+
+                        Choose {{ tier }} — coming soon
+
+                    </button>
+
+                {% endif %}
+
+            {% elif not current_user %}
+
+                <a class="loyalty-choose"
+                   href="{{ url_for('auth.login') }}">
+
+                    Sign in to join
+
+                </a>
+
+            {% else %}
+
+                <button class="loyalty-choose" disabled>
+                    Customer memberships only
+                </button>
+
+            {% endif %}
+
+        </article>
+
+        {% endfor %}
+
+    </div>
+
+
+    <!-- STANDARD MEMBERSHIP -->
+
+    <section class="panel standard-membership">
+
+        <div>
+
+            <h2>Standard membership</h2>
+
+            <p class="muted">
+
+                Every DriveFlow customer starts here.
+                No monthly membership fee required.
+
+            </p>
+
+        </div>
+
+        <div class="standard-price">
+
+            Free
+
+        </div>
+
+    </section>
+
+
+    <!-- MEMBERSHIP CONDITIONS -->
+
+    <section class="panel padded loyalty-conditions">
+
+        <h2>Membership information</h2>
+
+        <p>
+            Paid memberships are valid for 30 days
+            following a successful simulated payment.
+        </p>
+
+        <p>
+            Membership discounts cannot be combined
+            with other promotional discounts.
+        </p>
+
+        <p>
+            Cancellation benefits depend on the
+            membership held when a reservation is created.
+        </p>
+
+        <p class="muted small">
+
+            Membership purchases, rental discounts and
+            cancellation benefits are coming soon.
+
+            No real money is transferred.
+
+        </p>
+
+    </section>
+
+</main>
+
+{% endblock %}

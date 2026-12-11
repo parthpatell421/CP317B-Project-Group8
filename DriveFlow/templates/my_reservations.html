@@ -114,6 +114,69 @@
       </div>
 
   </section>
+
+<!-- CURRENT LOYALTY MEMBERSHIP -->
+
+<section class="panel account-membership {{ active_membership | lower }}">
+
+    <div class="account-membership-info">
+
+        <p class="membership-label">
+
+            DRIVEFLOW MEMBERSHIP
+
+        </p>
+
+        <h2>◆ {{ active_membership }} Membership</h2>
+
+        {% if active_membership == "Standard" %}
+
+            <p class="muted">
+
+                Upgrade your membership to unlock
+                exclusive rental benefits.
+
+            </p>
+
+        {% else %}
+
+            <p>
+
+                {{ membership_discount }}% off
+                eligible rentals.
+
+            </p>
+
+            <p class="muted small">
+
+                Expires:
+                {{ current_user.membership_expiry | date_label }}
+
+            </p>
+
+        {% endif %}
+
+    </div>
+
+    <a href="{{ url_for('loyalty.plans') }}"
+       class="button button-primary">
+
+        {% if active_membership == "Standard" %}
+
+            Explore memberships
+
+        {% else %}
+
+            Manage membership
+
+        {% endif %}
+
+        {{ icon('arrow') }}
+
+    </a>
+
+</section>
+
   <div class="section-title"><h2>My reservations</h2><span class="muted">{{ reservations|length }} bookings</span></div>
   <div class="booking-list">
     {% for booking in reservations %}<article class="panel booking-row">{{ photo(booking) }}<div><span class="muted small">#{{ booking.id }}</span><h3>{{ booking.make }} {{ booking.model }}</h3><p class="muted">{{ booking.pickup_date|date_label }} → {{ booking.return_date|date_label }}</p>{{ badge(booking.status) }}</div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a></div></article>

@@ -44,6 +44,7 @@ from database import apply_rate_import
 from promotion import checkout_offers
 from auth import init_auth, owned_reservation
 from smartmatch import smartmatch
+from loyalty import loyalty
 from catalogue import catalogue_options, filter_vehicles, rental_dates, vehicle_image, CATEGORIES
 
 app = Flask(__name__)
@@ -51,6 +52,7 @@ app = Flask(__name__)
 initialize_database()
 init_auth(app)
 app.register_blueprint(smartmatch)
+app.register_blueprint(loyalty)
 
 
 @app.template_filter("cad")

@@ -15,8 +15,22 @@
   <div class="header-inner">
     <a class="wordmark" href="{{ url_for('home') }}" aria-label="DriveFlow home">driveflow<span>.</span></a>
     <nav class="main-nav" aria-label="Main navigation">
-      <a class="{{ 'active' if request.endpoint in ('cars','car_details') else '' }}" href="{{ url_for('cars') }}">Browse vehicles</a>
-      <a class="{{ 'active' if request.endpoint == 'smartmatch.search' else '' }}" href="{{ url_for('smartmatch.search') }}">SmartMatch</a>
+
+        <a class="{{ 'active' if request.endpoint in ('cars','car_details') else '' }}"
+          href="{{ url_for('cars') }}">
+            Browse vehicles
+        </a>
+
+        <a class="{{ 'active' if request.endpoint == 'smartmatch.search' else '' }}"
+          href="{{ url_for('smartmatch.search') }}">
+            SmartMatch
+        </a>
+
+        <a class="{{ 'active' if request.blueprint == 'loyalty' else '' }}"
+          href="{{ url_for('loyalty.plans') }}">
+            Loyalty
+        </a>
+
     </nav>
     <div class="header-actions">
       <div class="theme-switch" aria-label="Color theme">
@@ -36,6 +50,9 @@
               Edit profile
           </a>
           <a href="{{ url_for('my_coupons') }}">My Coupons</a>
+          <a href="{{ url_for('loyalty.plans') }}">
+              My Membership
+          </a>
           {% endif %}
           <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Sign out</button></form>
         </div>
