@@ -179,7 +179,50 @@
 
   <div class="section-title"><h2>My reservations</h2><span class="muted">{{ reservations|length }} bookings</span></div>
   <div class="booking-list">
-    {% for booking in reservations %}<article class="panel booking-row">{{ photo(booking) }}<div><span class="muted small">#{{ booking.id }}</span><h3>{{ booking.make }} {{ booking.model }}</h3><p class="muted">{{ booking.pickup_date|date_label }} → {{ booking.return_date|date_label }}</p>{{ badge(booking.status) }}</div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a></div></article>
+    {% for booking in reservations %}<article class="panel booking-row">{{ photo(booking) }}<div><span class="muted small">#{{ booking.id }}</span><h3>{{ booking.make }} {{ booking.model }}</h3><p class="muted">{{ booking.pickup_date|date_label }} → {{ booking.return_date|date_label }}
+    
+    </p>{{ badge(booking.status) }}
+
+        {% if booking.membership_tier != "Standard" %}
+
+            <p class="booking-membership
+                    {{ booking.membership_tier | lower }}">
+
+                ◆ {{ booking.membership_tier }} Membership
+
+            </p>
+
+        {% endif %}
+
+        {% if booking.status == "Confirmed"
+            and booking.discount_cents > 0 %}
+
+            <p class="booking-savings">
+
+                Saved {{ booking.discount_cents | cad }}
+
+                {% if booking.discount_source == "Membership" %}
+
+                    with {{ booking.membership_tier }}
+                    ({{ booking.membership_discount_percent }}% OFF)
+
+                {% elif booking.discount_source == "Welcome" %}
+
+                    with the welcome offer
+
+                {% elif booking.discount_source == "Coupon" %}
+
+                    with a promotional coupon
+
+                {% endif %}
+
+            </p>
+
+        {% endif %}
+    
+    
+    
+    </div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a></div></article>
     {% else %}<div class="panel empty">{{ icon('car',44) }}<h2>You have no reservations yet.</h2><p>Let's find a vehicle for your next trip.</p><a class="button button-primary" href="{{ url_for('cars') }}">Browse vehicles {{ icon('arrow') }}</a></div>{% endfor %}
   </div>
 </main>

@@ -10,7 +10,114 @@
     {% elif reservation.status == 'Cancelled' %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>Your pending reservation was released.</h1><p>No booking is confirmed and no money has been transferred.</p>
     {% else %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>{{ 'Your payment was declined.' if payment and payment.outcome == 'Failed' else 'Your payment is pending.' }}</h1><p>Your reservation hasn't been confirmed yet. Retry the simulated payment without creating a new booking.</p>{% endif %}
     {{ badge(reservation.status) }}
-    <div class="confirmation-summary">{{ photo(reservation) }}<div><h2>{{ reservation.make }} {{ reservation.model }}</h2><dl class="breakdown"><dt>Booking reference</dt><dd>#{{ reservation.id }}</dd><dt>Pickup</dt><dd>{{ reservation.pickup_date|date_label }}</dd><dt>Return</dt><dd>{{ reservation.return_date|date_label }}</dd><dt>Total</dt><dd>{{ reservation.total_cents|cad }}</dd></dl></div></div>
+    <div class="confirmation-summary">{{ photo(reservation) }}<div><h2>{{ reservation.make }} {{ reservation.model }}</h2><dl class="breakdown"><dt>Booking reference</dt><dd>#{{ reservation.id }}</dd><dt>Pickup</dt><dd>{{ reservation.pickup_date|date_label }}</dd><dt>Return</dt><dd>{{ reservation.return_date|date_label }}</dd>
+      
+      
+      <dt>Rental subtotal</dt>
+
+      <dd>
+
+          {{ (reservation.total_cents
+              + reservation.discount_cents) | cad }}
+
+      </dd>
+
+      {% if reservation.discount_cents > 0 %}
+
+          <dt class="membership-savings-text">
+
+              {% if reservation.discount_source == "Membership" %}
+
+                  {{ reservation.membership_tier }} savings
+
+              {% elif reservation.discount_source == "Welcome" %}
+
+                  Welcome savings
+
+              {% elif reservation.discount_source == "Coupon" %}
+
+                  Coupon savings
+
+              {% else %}
+
+                  Rental savings
+
+              {% endif %}
+
+          </dt>
+
+          <dd class="membership-savings-text">
+
+              −{{ reservation.discount_cents | cad }}
+
+          </dd>
+
+      {% endif %}
+
+      {% if reservation.membership_tier != "Standard" %}
+
+          <dt>Membership at booking</dt>
+
+          <dd>{{ reservation.membership_tier }}</dd>
+
+      {% endif %}
+
+      <dt>Total</dt>
+
+      <dd>{{ reservation.total_cents | cad }}</dd>
+
+
+    </dl>
+  </div>
+</div>
+
+
+    {% if reservation.status == "Confirmed"
+          and reservation.discount_cents > 0 %}
+
+        <div class="reservation-savings-banner">
+
+            {{ icon('check', 22) }}
+
+            <div>
+
+                <strong>
+
+                    You saved
+                    {{ reservation.discount_cents | cad }}!
+
+                </strong>
+
+                <p class="small muted">
+
+                    {% if reservation.discount_source == "Membership" %}
+
+                        Thanks to your
+                        {{ reservation.membership_tier }}
+                        membership.
+
+                    {% elif reservation.discount_source == "Welcome" %}
+
+                        Thanks to your welcome offer.
+
+                    {% elif reservation.discount_source == "Coupon" %}
+
+                        Thanks to your promotional coupon.
+
+                    {% else %}
+
+                        Your rental discount has been applied.
+
+                    {% endif %}
+
+                </p>
+
+            </div>
+
+        </div>
+
+    {% endif %}
+
     <div class="button-row">
       {% if reservation.status == 'Pending' %}<a class="button button-primary" href="{{ url_for('demo_checkout', token=reservation.access_token) }}">Try again {{ icon('arrow') }}</a>{% else %}<a class="button button-primary" href="{{ url_for('auth.my_reservations') }}">My reservations {{ icon('arrow') }}</a>{% endif %}
       <a class="button button-outline" href="{{ url_for('cars') }}">Browse vehicles</a>
