@@ -7,7 +7,7 @@
   <section class="panel confirmation-card">
     {% if reservation.status == 'Confirmed' %}<div class="result-symbol success">{{ icon('check',50) }}</div><p class="eyebrow">RESERVATION CONFIRMED</p><h1>You're all set, {{ first_name }}!</h1><p>Your simulated payment was successful. Your demo reservation is confirmed.</p>
     {% elif reservation.status == 'Expired' %}<div class="result-symbol warn">{{ icon('clock',50) }}</div><h1>Your reservation hold expired.</h1><p>Search for new dates or choose an available vehicle.</p>
-    {% elif reservation.status == 'Cancelled' %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>Your pending reservation was released.</h1><p>No booking is confirmed and no money has been transferred.</p>
+    {% elif reservation.status == 'Cancelled' %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>Your reservation was cancelled.</h1><p>This booking is no longer active. No real money has been transferred.</p>
     {% else %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>{{ 'Your payment was declined.' if payment and payment.outcome == 'Failed' else 'Your payment is pending.' }}</h1><p>Your reservation hasn't been confirmed yet. Retry the simulated payment without creating a new booking.</p>{% endif %}
     {{ badge(reservation.status) }}
     <div class="confirmation-summary">{{ photo(reservation) }}<div><h2>{{ reservation.make }} {{ reservation.model }}</h2><dl class="breakdown"><dt>Booking reference</dt><dd>#{{ reservation.id }}</dd><dt>Pickup</dt><dd>{{ reservation.pickup_date|date_label }}</dd><dt>Return</dt><dd>{{ reservation.return_date|date_label }}</dd>

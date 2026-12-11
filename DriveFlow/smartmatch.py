@@ -2,7 +2,9 @@
 import re
 from datetime import date, timedelta
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, g, render_template, request
+from promotion import automatic_discount
+from loyalty import get_active_membership, MEMBERSHIP_PLANS
 
 import database
 
@@ -40,11 +42,13 @@ def validate_search(values):
     return start, end, days, passengers, budget
 
 
-def rank_vehicles(vehicles, days, passengers, budget, category, priority):
+def rank_vehicles(vehicles, days, passengers, budget, category, priority, wallet=None, membership_percent=0):
     rejected = {"unavailable": 0, "capacity": 0, "budget": 0}
     matches = []
     for car in vehicles:
-        total = days * car["daily_price_cents"]
+        base = days * car["daily_price_cents"]
+        discount = automatic_discount(base, wallet, membership_percent)
+        total = base - discount
         if not car["available"] or car["date_conflict"]:
             rejected["unavailable"] += 1
         elif car["seats"] < passengers:
@@ -52,7 +56,7 @@ def rank_vehicles(vehicles, days, passengers, budget, category, priority):
         elif total > budget:
             rejected["budget"] += 1
         else:
-            matches.append({"car": car, "total": total, "remaining": budget - total})
+            matches.append({"car": car, "total": total, "base": base, "discount": discount, "remaining": budget - total})
     if not matches:
         return matches, rejected
 
@@ -96,8 +100,11 @@ def search():
         return render_template("smartmatch.html", error=str(error), **context), 400
 
     vehicles = database.get_catalogue_vehicles(start.isoformat(), end.isoformat())
+    user = g.get("user")
+    wallet = database.wallet_for(user["id"]) if user and user["role"] == "customer" else None
     matches, rejected = rank_vehicles(
-        vehicles, days, passengers, budget, values["category"], values["priority"]
+        vehicles, days, passengers, budget, values["category"], values["priority"], wallet,
+        MEMBERSHIP_PLANS[get_active_membership(user)]["discount"]
     )
     return render_template("smartmatch.html", **context, searched=True, days=days,
                            matches=matches, rejected=rejected, screened=len(vehicles),

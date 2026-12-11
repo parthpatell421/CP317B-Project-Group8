@@ -222,7 +222,14 @@
     
     
     
-    </div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a></div></article>
+    </div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a>
+      {% if booking.status == 'Confirmed' and booking.pickup_date > today %}
+        <form method="post" action="{{ url_for('cancel_reservation', token=booking.access_token) }}" onsubmit="return confirm('Cancel this reservation? This cannot be undone.')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-outline" type="submit">Cancel reservation</button>
+        </form>
+      {% endif %}
+      </div></article>
     {% else %}<div class="panel empty">{{ icon('car',44) }}<h2>You have no reservations yet.</h2><p>Let's find a vehicle for your next trip.</p><a class="button button-primary" href="{{ url_for('cars') }}">Browse vehicles {{ icon('arrow') }}</a></div>{% endfor %}
   </div>
 </main>

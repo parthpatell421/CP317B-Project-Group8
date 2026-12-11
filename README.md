@@ -127,7 +127,7 @@ The images are generated illustrative prototype assets; they do not represent
 verified physical inventory. Vehicles without a matching image have a neutral
 placeholder. Ratings are calculated from database records and are not marked
 as verified. Inter is distributed under SIL OFL 1.1; its license is included.
-This first prototype does not implement real payments, live competitor APIs,
+This prototype does not implement real payments,
 multi-location rentals, verified review submissions or invitation-only access.
 The development server is for local demonstrations, not public hosting.
 
@@ -144,7 +144,9 @@ the eligible category for the one-time usual-ride coupon, and the count of
 frequent-renter rewards. The 20% welcome discount applies to the first
 paid rental. After that, choose an available coupon in checkout and click
 **Update coupon**. Each six paid rentals earns another 15% reward. Coupons do
-not stack, and SmartMatch and catalogue prices show base rates.
+not stack. Signed-in customers see automatic welcome or membership savings
+in SmartMatch, the catalogue and vehicle details. Optional coupons are selected
+at checkout.
 
 Administrators can use **Management dashboard → Coupons** to publish a
 named percentage discount or pause and resume an existing offer. Active
@@ -154,7 +156,7 @@ offer once after the welcome rental, and only a successful payment redeems it.
 ## Price tools
 
 Under **Management dashboard → Pricing**, check Rent-Trip’s advertised daily rates by location.
-Review and select the rate changes to apply; existing bookings keep their totals.
+Advertised rates are reference only; existing bookings keep their totals.
 
 ### Live Ontario search
 
@@ -166,10 +168,47 @@ are also available.
 Searches request 10 a.m. local pickup and return and CAD quotes for a Canadian
 resident aged 35.
 The page shows the offer count before filtering and puts exact matches first.
-The suggestion uses exact models when available. If none are found, it prefers
+The market benchmark uses exact models when available. If none are found, it prefers
 the same make in a comparable category, then comparable cars from other makes.
 Listings marked “or similar” do not count as exact models. At each tier,
-the suggested daily rate is the median of the lowest qualifying total per
-supplier, divided by rental days. Review the old and new rates, then select
+the observed daily benchmark is the median of the lowest qualifying total per
+supplier, divided by rental days. Only benchmarks satisfying the release pricing safeguards below can be applied. Review the old and new rates, then select
 **Apply suggested rate** to update the vehicle's catalogue price. The preview
 expires after five minutes. Existing bookings keep their totals.
+
+
+## Railway submission release
+
+Configure the repository source branch in Railway and set Root Directory to
+`/DriveFlow`. Attach a persistent volume at `/data` (or retain your existing
+volume and database path), and set `DRIVEFLOW_DATABASE_PATH=/data/driveflow.db`.
+Set a random, private `DRIVEFLOW_SECRET_KEY` of at least 32 characters and
+`DRIVEFLOW_HOSTED=1`. Optional: authorized `DRIVEFLOW_REEF_API_KEY`.
+Use one replica and this start command:
+
+```sh
+gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60 app:app
+```
+
+Set healthcheck path `/health`. Create admins in the running service using
+`python -m flask --app app create-admin`. Do not commit the DB or secrets.
+Use only fictional demo accounts and payments; not intended for real rentals.
+
+Market safeguards: at least three distinct same-model or same-make/category
+suppliers, minimum CA$25/day, no adjustment beyond 15% of current price.
+Category-only and advertised comparisons are reference only. A labelled
+simulation previews sample rates without applying them. Live applied rates
+are logged with timestamp, old/new price and admin ID. Staff promotions are
+limited to 50%; older higher offers are ineligible. Phone numbers are optional.
+
+
+## Loyalty memberships
+
+Standard is free. Silver, Gold and Platinum cost CA$19.99, CA$39.99 and
+CA$69.99 respectively for 30 days of simulated membership, with 5%, 10%
+and 15% rental discounts. No real charges or automatic renewals occur.
+The first-rental welcome discount takes priority. Otherwise the membership
+discount or a better selected eligible coupon applies, never both. Membership
+pricing is saved when a reservation is created. Confirmed reservations can be
+cancelled before the pickup date for all tiers; tier-specific cancellation
+windows are not implemented.

@@ -13,7 +13,7 @@ from flask import (
     redirect,
     url_for,
     abort,
-    g, session
+    g, session, flash
 )
 
 
@@ -30,7 +30,7 @@ from database import (
     update_car_availability,
     simulate_payment,
     get_catalogue_vehicles,
-    release_pending,
+    release_pending, cancel_confirmed,
     get_latest_simulated_payment
 )
 
@@ -38,13 +38,14 @@ from secrets import token_urlsafe
 from time import time
 from price_import import (
     DEFAULT_LIVE_LOCATION, LIVE_LOCATIONS, RENT_TRIP_LOCATIONS,
-    check_rent_trip_rates, live_market_report, rent_trip_url, suggest_rent_trip_rates,
+    check_rent_trip_rates, live_market_report, rent_trip_url, compare_live_vehicle,
 )
-from database import apply_rate_import
-from promotion import checkout_offers
+from database import apply_rate_import, recent_price_history
+from promotion import automatic_discount, checkout_offers
+from pricing_policy import MAX_OFFER_PERCENT, safe_market_rate
 from auth import init_auth, owned_reservation
 from smartmatch import smartmatch
-from loyalty import loyalty
+from loyalty import loyalty, get_active_membership, MEMBERSHIP_PLANS
 from catalogue import catalogue_options, filter_vehicles, rental_dates, vehicle_image, CATEGORIES
 
 app = Flask(__name__)
@@ -63,12 +64,17 @@ def format_cad(cents):
 @app.context_processor
 def presentation_context():
     user = g.get("user")
-    welcome_offer = not user or (user["role"] == "customer" and wallet_for(user["id"])["welcome"])
+    wallet = wallet_for(user["id"]) if user and user["role"] == "customer" else None
+    welcome_offer = not user or bool(wallet and wallet["welcome"])
+    membership_percent = MEMBERSHIP_PLANS[get_active_membership(user)]["discount"]
     name = user["name"].strip() if user else ""
     return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
                 initials="".join(part[0].upper() for part in name.split()[:2]),
-                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer, rent_trip_locations=RENT_TRIP_LOCATIONS,
-                live_locations=LIVE_LOCATIONS, default_live_location=DEFAULT_LIVE_LOCATION)
+                vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer,
+                rental_savings=lambda base: automatic_discount(base, wallet, membership_percent),
+                automatic_discount_label="Welcome discount" if wallet and wallet["welcome"] else "Membership discount", max_offer_percent=MAX_OFFER_PERCENT, rent_trip_locations=RENT_TRIP_LOCATIONS,
+                live_locations=LIVE_LOCATIONS, default_live_location=DEFAULT_LIVE_LOCATION,
+                price_history=recent_price_history() if request.endpoint == "admin_prices" and user and user["role"] == "admin" else [])
 
 
 @app.template_filter("date_label")
@@ -78,6 +84,14 @@ def date_label(value):
         return day.strftime("%b") + f" {day.day}, {day.year}"
     except (ValueError, TypeError):
         return value or "Not selected"
+
+
+@app.get("/health")
+def health():
+    import database
+    with database.get_connection() as conn:
+        conn.execute("SELECT id FROM cars LIMIT 1").fetchone()
+    return {"status": "ok"}
 
 
 @app.route("/")
@@ -193,6 +207,15 @@ def reservation_success(token):
     if reservation["status"] == "Pending":
         return redirect(url_for("demo_checkout", token=token))
     return redirect(url_for("demo_payment_result", token=token))
+
+
+@app.post("/reservation/<token>/cancel")
+def cancel_reservation(token):
+    owned_reservation(token)
+    if not cancel_confirmed(token, g.user["id"]):
+        abort(400, "Only confirmed rentals before their pickup day can be cancelled.")
+    flash("Your reservation was cancelled. No real payment was processed.")
+    return redirect(url_for("auth.my_reservations"))
 
 
 @app.post("/reservation/<token>/release")
@@ -359,8 +382,8 @@ def admin_offers():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         percent = request.form.get("percent", type=int)
-        if not 1 <= len(name) <= 80 or percent is None or not 1 <= percent <= 100:
-            error = "Enter an offer name and a whole percentage between 1 and 100."
+        if not 1 <= len(name) <= 80 or percent is None or not 1 <= percent <= MAX_OFFER_PERCENT:
+            error = f"Enter an offer name and a whole percentage between 1 and {MAX_OFFER_PERCENT}."
         else:
             create_staff_offer(name, percent)
             return redirect(url_for("admin_offers"))
@@ -396,24 +419,19 @@ def admin_prices():
                 if not changes:
                     raise ValueError("No previewed rate was selected. Preview the rates again.")
                 session.pop("price_preview", None)
-                apply_rate_import(changes)
+                if source == "rent_trip":
+                    raise ValueError("Advertised rates are reference only; use verified live quotes or edit the fleet manually.")
+                apply_rate_import(changes, source=source, admin_id=g.user["id"])
                 return redirect(url_for("admin_prices", updated=len(changes)))
             session.pop("price_preview", None)
             if action == "rent_trip_posted":
                 location = request.form.get("rent_trip_location", "")
                 rates = check_rent_trip_rates(location)
-                suggestions = suggest_rent_trip_rates(get_all_cars(), rates)
-                if len(suggestions) > 50:
-                    raise ValueError("Too many matching price changes to preview at once.")
-                if suggestions:
-                    session["price_preview"] = {
-                        "expires": time() + 300, "source": "rent_trip",
-                        "changes": [{key: row[key] for key in ("id", "old", "new")} for row in suggestions],
-                    }
+                suggestions = []  # Advertised listings are not independent live quotes.
                 return render_template("admin_prices.html", rent_trip_rates=rates,
                                        rent_trip_suggestions=suggestions,
                                        rent_trip_source=rent_trip_url(location), live_cars=get_all_cars())
-            if action == "live_market":
+            if action in ("live_market", "demo_market"):
                 car = get_car(request.form.get("live_car_id", type=int))
                 if car is None or not car["available"]:
                     raise ValueError("Choose an active DriveFlow vehicle.")
@@ -422,9 +440,22 @@ def admin_prices():
                 if any(row["id"] == car["id"] and row["date_conflict"] for row in matches):
                     raise ValueError("That DriveFlow vehicle is already booked for the selected dates.")
                 location = request.form.get("live_location", DEFAULT_LIVE_LOCATION)
+                if action == "demo_market":
+                    start, end = date.fromisoformat(pickup), date.fromisoformat(returned)
+                    days = (end - start).days
+                    if location not in LIVE_LOCATIONS or start < date.today() or not 1 <= days <= 30:
+                        raise ValueError("Choose a supported location and future rental of 1–30 days.")
+                    offers = [{"supplier": {"name": f"Demo supplier {i}"},
+                               "vehicle": {"name": f"{car['make']} {car['model']}", "category": car["category"]},
+                               "price": {"currency": "CAD", "amount": str(Decimal(car["daily_price_cents"] * days * ratio) / 10000)}}
+                              for i, ratio in enumerate((93, 95, 97), 1)]
+                    report = compare_live_vehicle(offers, car, start, end, location)
+                    return render_template("admin_prices.html", report=report, demo_market=True,
+                                           live_car=car, live_cars=get_all_cars())
                 report = live_market_report(pickup, returned, car["category"], car, location)
                 quote_token = None
-                suggested = report["suggested_daily"]
+                suggested, reason = safe_market_rate(car["daily_price_cents"], report.get("market_daily", report["suggested_daily"]), report["pricing_count"], report["pricing_tier"])
+                report = dict(report, suggested_daily=suggested, safety_reason=reason)
                 current = car["daily_price_cents"]
                 if suggested and suggested != current:
                     quote_token = token_urlsafe(16)

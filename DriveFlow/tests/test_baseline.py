@@ -297,7 +297,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertEqual(self.post(f"/demo-checkout/{second}/submit", {"outcome": "Success"}).status_code, 302)
         self.assertNotIn(b"Weekend", self.client.get("/my-coupons").data)
 
-    def test_staff_rate_import_requires_review_and_preserves_existing_quotes(self):
+    def test_posted_rates_are_reference_only_and_preserve_existing_quotes(self):
         from auth import create_user
         with patch("app.check_rent_trip_rates", return_value=[("Porsche Cayenne", "SUV", 46000)]):
             self.assertEqual(self.client.get("/admin/prices").status_code, 302)
@@ -314,10 +314,10 @@ class DriveFlowBaselineTests(unittest.TestCase):
             self.assertEqual(self.post("/admin/prices", {"action": "apply"}).status_code, 400)
             self.assertNotIn(b"Preview sample rates", self.client.get("/admin/prices").data)
             preview = self.post("/admin/prices", {"action": "rent_trip_posted"})
-            self.assertIn(b"Suggested DriveFlow daily rates", preview.data)
+            self.assertIn(b"Advertised price reference", preview.data)
             self.assertEqual(database.get_car(2)["daily_price_cents"], old)
-            self.assertEqual(self.post("/admin/prices", {"action": "apply", "car_id": "2"}).status_code, 302)
-            self.assertEqual(database.get_car(2)["daily_price_cents"], 46000)
+            self.assertEqual(self.post("/admin/prices", {"action": "apply", "car_id": "2"}).status_code, 400)
+            self.assertEqual(database.get_car(2)["daily_price_cents"], old)
             self.assertEqual(database.get_reservation_by_token(token)["total_cents"], quoted)
 
     def test_reefapi_defaults_to_toronto_and_accepts_other_cities(self):
@@ -343,7 +343,7 @@ class DriveFlowBaselineTests(unittest.TestCase):
                     live_market_report(*dates, car["category"], car, "pearson")
                 self.assertEqual(opener.return_value.open.call_count, 2)
 
-    def test_live_category_price_can_be_reviewed_and_applied(self):
+    def test_live_category_price_is_reference_only(self):
         from auth import create_user
         create_user("Staff", "live@example.test", "staff-pass", role="admin")
         self.post("/login", {"email": "live@example.test", "password": "staff-pass"})
@@ -376,16 +376,12 @@ class DriveFlowBaselineTests(unittest.TestCase):
         self.assertIn(b"Toyota RAV4", response.data)
         self.assertNotIn(b"Rental B", response.data)
         self.assertIn(b"Comparable category (no exact model found)", response.data)
-        self.assertIn(b'value="apply_live"', response.data)
+        self.assertNotIn(b'value="apply_live"', response.data)
         self.assertIn(b"Waterloo, Ontario", response.data)
-        self.assertIn(b"Suggested daily rate: CA$100.00", response.data)
-        with self.client.session_transaction() as state:
-            token = state["price_preview"]["token"]
-        applied = self.post("/admin/prices", {
-            "action": "apply_live", "car_id": "1", "preview_token": token,
-        })
-        self.assertEqual(applied.status_code, 302)
-        self.assertEqual(database.get_car(1)["daily_price_cents"], 10000)
+        self.assertIn(b"CA$100.00", response.data)
+        self.assertIn(b"Category-only comparisons are reference only", response.data)
+        self.assertEqual(self.post("/admin/prices", {"action": "apply_live", "car_id": "1"}).status_code, 400)
+        self.assertEqual(database.get_car(1)["daily_price_cents"], 47200)
 
     def test_reefapi_prefers_same_make_over_cheaper_category_quotes(self):
         from price_import import compare_live_vehicle
@@ -407,7 +403,8 @@ class DriveFlowBaselineTests(unittest.TestCase):
         report = compare_live_vehicle(offers, car, start, start + timedelta(days=1))
         self.assertEqual(report["pricing_tier"], "Same make and category")
         self.assertEqual(report["pricing_count"], 4)
-        self.assertEqual(report["suggested_daily"], 16002)
+        self.assertEqual(report["market_daily"], 16002)
+        self.assertIsNone(report["suggested_daily"])
 
     def test_reefapi_apply_updates_only_the_reviewed_catalogue_rate(self):
         from auth import create_user
@@ -427,8 +424,9 @@ class DriveFlowBaselineTests(unittest.TestCase):
         car = database.get_car(3)
         other_rate = database.get_car(2)["daily_price_cents"]
         report = compare_live_vehicle([
-            {"supplier": {"name": "Example"}, "price": {"currency": "CAD", "amount": 200},
-             "vehicle": {"name": f"{car['make']} {car['model']}", "category": car["category"]}},
+            *[{"supplier": {"name": name}, "price": {"currency": "CAD", "amount": amount},
+               "vehicle": {"name": f"{car['make']} {car['model']}", "category": car["category"]}}
+              for name, amount in (("Example A", 660), ("Example B", 680), ("Example C", 700))],
             {"supplier": {"name": "Alternative"}, "price": {"currency": "CAD", "amount": 40},
              "vehicle": {"name": "Toyota Corolla", "category": car["category"]}},
         ], car, start, end)
@@ -447,7 +445,11 @@ class DriveFlowBaselineTests(unittest.TestCase):
         result = self.post("/admin/prices", {**apply, "new": "1"})
         self.assertEqual(result.status_code, 302)
         self.assertIn(b"Updated 1 vehicle rate.", self.client.get(result.location).data)
-        self.assertEqual(database.get_car(3)["daily_price_cents"], 10000)
+        self.assertEqual(database.get_car(3)["daily_price_cents"], 34000)
+        history = database.recent_price_history()
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["new_cents"], 34000)
+        self.assertEqual(history[0]["source"], "reefapi")
         self.assertEqual(database.get_car(2)["daily_price_cents"], other_rate)
         self.assertEqual(database.get_reservation_by_token(booking_token)["total_cents"], booked_total)
         self.assertEqual(self.post("/admin/prices", apply).status_code, 400)

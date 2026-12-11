@@ -2,7 +2,7 @@
 {% block title %}DriveFlow | My Coupons{% endblock %}
 {% block content %}
 <main class="container">
-  <div class="page-heading"><h1>My Coupons</h1><p>See what you can use on your next rental. Offers and Membership discounts can’t be combined. Best offer will be applied automatically.</p></div>
+  <div class="page-heading"><h1>My Coupons</h1><p>See what you can use on your next rental. Offers and Membership discounts can’t be combined. The welcome offer takes priority; otherwise your selected coupon is compared with your membership discount.</p></div>
   <section class="panel padded">
     <h2>Welcome · 20% off</h2>
     <p><strong>{{ "1 use left" if wallet.welcome else "0 uses left" }}</strong> · Applies automatically to your first paid rental.</p>

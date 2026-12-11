@@ -16,6 +16,7 @@
   {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
   {% if searched %}
     <section id="matches" class="match-summary panel padded">
+      <p class="muted small">Signed-in eligible customers see their automatic welcome or membership discount. Optional coupons are selected at checkout. Eligibility and rates are rechecked when booking.</p>
       <div class="section-title">
         <div><h2>{{ matches|length }} eligible vehicle{{ 's' if matches|length != 1 else '' }} · {{ days }} rental day{{ 's' if days != 1 else '' }}</h2>
         {% if matches %}<p class="muted small">{{ 'Detailed scores and ranking factors' if detailed else 'Your best options, ranked for your trip. Select a coloured recommendation to see why.' }}</p>{% endif %}</div>
@@ -55,7 +56,7 @@
             <div class="score-header"><strong>{{ match.score }}/100</strong><span>Fit score</span></div>
             <meter min="0" max="100" value="{{ match.score }}" aria-label="Fit score">{{ match.score }}</meter>
           {% endif %}
-          <div class="price-match"><strong>{{ match.car.daily_price_cents|cad }} / day</strong><p>{{ match.total|cad }} total · {{ days }} days</p>{% if detailed %}<p class="good">{{ match.remaining|cad }} remaining in budget</p>{% endif %}</div>
+          <div class="price-match"><strong>{{ match.car.daily_price_cents|cad }} / day</strong><p>{{ match.total|cad }} estimated total · {{ days }} days</p>{% if match.discount %}<p class="good">Includes {{ match.discount|cad }} automatic savings (base {{ match.base|cad }})</p>{% endif %}{% if detailed %}<p class="good">{{ match.remaining|cad }} remaining in budget</p>{% endif %}</div>
           {% if detailed %}
             <dl class="breakdown score-breakdown"><dt>Price</dt><dd>{{ match.price_points }}/{{ weights[0] }}</dd><dt>Category</dt><dd>{{ match.category_points }}/{{ weights[1] }}</dd><dt>Seating</dt><dd>{{ match.room_points }}/{{ weights[2] }}</dd></dl>
             <p class="good small">{{ icon('check',18) }} Fits your dates, group and budget</p><p class="small muted">{{ 'Matches your category preference.' if match.category_match else 'Alternative outside your preferred category.' }}</p>

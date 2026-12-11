@@ -1,6 +1,7 @@
 """Read published CAD daily rates from an explicitly configured source."""
 import os
 import re
+from pricing_policy import safe_market_rate
 from html.parser import HTMLParser
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -163,13 +164,14 @@ def compare_live_vehicle(offers, car, start, end, location=DEFAULT_LIVE_LOCATION
         (median_cents([q[2] for q in pricing_quotes.values()]) + days // 2) // days
         if pricing_quotes else None
     )
+    suggested, reason = safe_market_rate(car["daily_price_cents"], suggestion, len(pricing_quotes), pricing_tier)
     return {"location": f"{LIVE_LOCATIONS[location]}, Ontario", "pickup": start.isoformat(),
             "return": end.isoformat(), "category": car["category"], "days": days,
             "vehicle": f"{car['make']} {car['model']}", "base_total": car["daily_price_cents"] * days,
             "quotes": sorted({**same_make, **exact}.values(), key=lambda quote: (not quote[3], quote[2])),
             "offer_count": len(offers),
             "alternatives": sorted(alternatives.values(), key=lambda quote: quote[2])[:10] if not exact else [],
-            "suggested_daily": suggestion, "exact_count": len(exact),
+            "market_daily": suggestion, "suggested_daily": suggested, "safety_reason": reason, "exact_count": len(exact),
             "pricing_count": len(pricing_quotes), "pricing_tier": pricing_tier}
 
 

@@ -225,3 +225,11 @@ textarea,
     font-weight: 500;
     letter-spacing: 0.06em;
 }
+
+/* Preserve the homepage's sentence-case brand introduction. */
+.hero-copy .eyebrow.light {
+    text-transform: none;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    font-size: 0.85rem;
+}

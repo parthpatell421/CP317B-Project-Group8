@@ -1,9 +1,15 @@
 """Rental offers based on confirmed bookings for the signed-in account."""
 from collections import Counter
+from pricing_policy import MAX_OFFER_PERCENT
 
 
 def savings(cents, percent):
     return (cents * percent + 50) // 100
+
+
+def automatic_discount(base_cents, wallet, membership_percent=0):
+    """Automatic welcome or membership savings; optional coupons stay at checkout."""
+    return savings(base_cents, 20 if wallet and wallet["welcome"] else membership_percent)
 
 
 def coupon_wallet(conn, user_id):
@@ -21,7 +27,7 @@ def coupon_wallet(conn, user_id):
     staff_offers = []
     for row in conn.execute("SELECT id, name, percent FROM staff_offers WHERE active = 1 ORDER BY id DESC"):
         code = f"STAFF_{row['id']}"
-        if not used[code]:
+        if not used[code] and 1 <= row["percent"] <= MAX_OFFER_PERCENT:
             staff_offers.append({"code": code, "name": row["name"], "percent": row["percent"]})
     return {
         "staff_offers": staff_offers,

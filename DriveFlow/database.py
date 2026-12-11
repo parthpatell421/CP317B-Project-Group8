@@ -12,6 +12,8 @@ from promotion import (
     calculate_best_discount
 )
 
+from pricing_policy import validate_rate_change, MAX_OFFER_PERCENT
+
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get(
     "DRIVEFLOW_DATABASE_PATH",
@@ -20,8 +22,17 @@ DATABASE = Path(os.environ.get(
 DATABASE.parent.mkdir(parents=True, exist_ok=True)
 
 
+class ClosingConnection(sqlite3.Connection):
+    """Commit or roll back on context exit, then release the SQLite handle."""
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 def get_connection():
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(DATABASE, timeout=10, factory=ClosingConnection)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -217,6 +228,13 @@ def initialize_database():
             conn.execute("ALTER TABLE reservations ADD COLUMN hold_expires_at TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS reservations_dates_idx ON reservations(car_id, status, pickup_date, return_date)")
 
+
+        conn.execute("""CREATE TABLE IF NOT EXISTS price_history (
+            id INTEGER PRIMARY KEY, car_id INTEGER NOT NULL REFERENCES cars(id),
+            old_cents INTEGER NOT NULL, new_cents INTEGER NOT NULL,
+            source TEXT NOT NULL, admin_id INTEGER REFERENCES users(id),
+            changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )""")
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -741,6 +759,18 @@ def release_pending(token, user_id):
         return result.rowcount == 1
 
 
+def cancel_confirmed(token, user_id):
+    """Cancel a future confirmed rental without deleting its payment history."""
+    with get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        result = conn.execute("""
+            UPDATE reservations SET status = 'Cancelled'
+            WHERE access_token = ? AND user_id = ?
+              AND status = 'Confirmed' AND pickup_date > ?
+        """, (token, user_id, date.today().isoformat()))
+        return result.rowcount == 1
+
+
 def get_catalogue_vehicles(start=None, end=None):
     """Review aggregates and conflict status, without exposing customer data."""
     with get_connection() as conn:
@@ -766,6 +796,8 @@ def list_staff_offers():
 
 
 def create_staff_offer(name, percent):
+    if not isinstance(percent, int) or not 1 <= percent <= MAX_OFFER_PERCENT:
+        raise ValueError(f"Offer percentage must be 1–{MAX_OFFER_PERCENT}.")
     with get_connection() as conn:
         conn.execute("INSERT INTO staff_offers (name, percent) VALUES (?, ?)", (name, percent))
 
@@ -775,14 +807,24 @@ def set_staff_offer_active(offer_id, active):
         return conn.execute("UPDATE staff_offers SET active = ? WHERE id = ?", (active, offer_id)).rowcount == 1
 
 
-def apply_rate_import(changes):
+def apply_rate_import(changes, source="market", admin_id=None):
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         # If a rate changed since the preview, roll back the whole batch.
         for change in changes:
+            validate_rate_change(change["old"], change["new"])
             updated = conn.execute("""
                 UPDATE cars SET daily_price_cents = ?
                 WHERE id = ? AND daily_price_cents = ?
             """, (change["new"], change["id"], change["old"]))
             if updated.rowcount != 1:
                 raise ValueError("Vehicle rates changed after the preview. Preview the prices again.")
+            conn.execute("INSERT INTO price_history (car_id, old_cents, new_cents, source, admin_id) VALUES (?, ?, ?, ?, ?)",
+                         (change["id"], change["old"], change["new"], source, admin_id))
+
+
+def recent_price_history():
+    with get_connection() as conn:
+        return conn.execute("""SELECT price_history.*, cars.make, cars.model
+            FROM price_history JOIN cars ON cars.id = price_history.car_id
+            ORDER BY price_history.id DESC LIMIT 30""").fetchall()

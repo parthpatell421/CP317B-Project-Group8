@@ -34,6 +34,7 @@ CUSTOMER_ROUTES = {
     "auth.my_reservations",
     "car_details",
     "release_reservation",
+    "cancel_reservation",
     "my_coupons",
     "select_coupon",
     "auth.edit_profile",
@@ -47,6 +48,9 @@ CUSTOMER_ROUTES = {
 def normalize_phone_number(phone_number):
 
     phone_number = phone_number.strip()
+
+    if not phone_number:
+        return ""
 
     if not re.fullmatch(
         r"\+?[0-9() -]+",
@@ -201,8 +205,13 @@ def owned_reservation(token):
 
 def init_auth(app):
     load_dotenv(Path(__file__).with_name(".env"))
+    hosted = bool(os.getenv("RAILWAY_ENVIRONMENT_ID")) or os.getenv("DRIVEFLOW_HOSTED") == "1"
+    secret = os.getenv("DRIVEFLOW_SECRET_KEY")
+    if hosted and (not secret or len(secret) < 32):
+        raise RuntimeError("Set DRIVEFLOW_SECRET_KEY to a random value of at least 32 characters.")
     app.config.update(
-        SECRET_KEY=os.getenv("DRIVEFLOW_SECRET_KEY") or secrets.token_hex(32),
+        SECRET_KEY=secret or secrets.token_hex(32),
+        SESSION_COOKIE_SECURE=hosted,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=7),
