@@ -17,7 +17,49 @@
       {% else %}<p class="muted">No reviews have been submitted for this vehicle yet.</p>{% endfor %}</section>
     </div>
     <aside class="panel padded booking-card">
-      <h2>Your rental</h2><div class="large-price">{{ car.daily_price_cents|cad }}<span> / day</span></div>
+      <h2>Your rental</h2>
+
+      <div class="large-price">
+
+          {{ car.daily_price_cents | cad }}
+
+          <span> / day</span>
+
+      </div>
+
+      {% if membership_discount > 0 %}
+
+          {% set daily_savings =
+              (car.daily_price_cents * membership_discount + 50) // 100
+          %}
+
+          <div class="membership-price-preview">
+
+              <span class="membership-mini-label
+                          {{ active_membership | lower }}">
+
+                  ◆ {{ active_membership }}
+                  · {{ membership_discount }}% OFF
+
+              </span>
+
+              <strong>
+
+                  {{ (car.daily_price_cents - daily_savings) | cad }}
+
+                  <small>/ day</small>
+
+              </strong>
+
+              <p class="small muted">
+
+                  Estimated membership rate
+
+              </p>
+
+          </div>
+
+  {% endif %}
       {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
       <form method="get" action="{{ url_for('car_details', car_id=car.id) }}" class="form-stack date-form">
         <input type="hidden" name="back" value="{{ back }}">
@@ -25,7 +67,76 @@
         <label class="field">Return date<input type="date" name="return_date" min="{{ today }}" value="{{ end }}" required></label>
         <button type="submit" class="button button-outline full">Check dates &amp; price</button>
       </form>
-      {% if days %}<p class="muted">{{ days }} rental day{{ 's' if days != 1 else '' }}</p><hr><h3>Price breakdown</h3><dl class="breakdown"><dt>Rental rate × {{ days }} days</dt><dd>{{ (car.daily_price_cents*days)|cad }}</dd></dl><div class="total"><span>Total</span><strong>{{ (car.daily_price_cents*days)|cad }}</strong></div>{% endif %}
+      {% if days %}
+
+          {% set rental_subtotal =
+              car.daily_price_cents * days
+          %}
+
+          {% set estimated_discount =
+              (rental_subtotal * membership_discount + 50) // 100
+          %}
+
+          <p class="muted">
+
+              {{ days }} rental day{{ 's' if days != 1 else '' }}
+
+          </p>
+
+          <hr>
+
+          <h3>Price breakdown</h3>
+
+          <dl class="breakdown">
+
+              <dt>Rental rate × {{ days }} days</dt>
+
+              <dd>{{ rental_subtotal | cad }}</dd>
+
+              {% if membership_discount > 0 %}
+
+                  <dt class="membership-savings-text">
+
+                      {{ active_membership }} savings
+                      ({{ membership_discount }}%)
+
+                  </dt>
+
+                  <dd class="membership-savings-text">
+
+                      −{{ estimated_discount | cad }}
+
+                  </dd>
+
+              {% endif %}
+
+          </dl>
+
+          <div class="total">
+
+              <span>Estimated total</span>
+
+              <strong>
+
+                  {{ (rental_subtotal - estimated_discount) | cad }}
+
+              </strong>
+
+          </div>
+
+          <p class="small muted">
+
+              Eligible promotional offers may provide
+              additional savings instead of your
+              membership discount.
+
+              Discounts cannot be combined.
+
+              Final pricing is calculated at checkout.
+
+          </p>
+
+      {% endif %}
       {% if bookable %}<form method="post" action="{{ url_for('reserve_car', car_id=car.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="pickup_date" value="{{ start }}"><input type="hidden" name="return_date" value="{{ end }}"><input type="hidden" name="back" value="{{ back }}"><button type="submit" class="button button-primary full">Request reservation {{ icon('arrow') }}</button></form>
       {% elif days %}<p class="notice">Choose different dates to reserve this vehicle.</p>{% else %}<p class="muted small">Check both dates before requesting a reservation.</p>{% endif %}
       <p class="small muted center">Demo checkout — no real charges. Base rental only; no additional fees calculated.</p>

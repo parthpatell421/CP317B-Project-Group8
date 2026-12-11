@@ -5,7 +5,12 @@ import sqlite3
 import os
 from pathlib import Path
 
-from promotion import checkout_offers, coupon_wallet, savings
+from promotion import (
+    checkout_offers,
+    coupon_wallet,
+    savings,
+    calculate_best_discount
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get(
@@ -170,6 +175,41 @@ def initialize_database():
             conn.execute("ALTER TABLE reservations ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0")
         if "coupon_code" not in columns:
             conn.execute("ALTER TABLE reservations ADD COLUMN coupon_code TEXT")
+
+        # Loyalty reservation migrations
+
+        if "membership_tier" not in columns:
+            conn.execute("""
+                ALTER TABLE reservations
+                ADD COLUMN membership_tier TEXT
+                NOT NULL DEFAULT 'Standard'
+            """)
+
+        if "membership_discount_percent" not in columns:
+            conn.execute("""
+                ALTER TABLE reservations
+                ADD COLUMN membership_discount_percent INTEGER
+                NOT NULL DEFAULT 0
+            """)
+
+        if "discount_source" not in columns:
+            conn.execute("""
+                ALTER TABLE reservations
+                ADD COLUMN discount_source TEXT
+                NOT NULL DEFAULT 'None'
+            """)
+
+            # Preserve existing historical discounts
+
+            conn.execute("""
+                UPDATE reservations
+                SET discount_source = CASE
+                    WHEN discount_cents = 0 THEN 'None'
+                    WHEN coupon_code IS NOT NULL THEN 'Coupon'
+                    ELSE 'Welcome'
+                END
+            """)
+   
         if "user_id" not in columns:
             conn.execute("ALTER TABLE reservations ADD COLUMN user_id INTEGER REFERENCES users(id)")
         conn.execute("CREATE INDEX IF NOT EXISTS reservations_user_idx ON reservations(user_id)")
@@ -304,10 +344,15 @@ def create_reservation(
         # Reserve SQLite's write lock before checking
         conn.execute("BEGIN IMMEDIATE")
         expire_pending(conn)
-        user = conn.execute(
-            "SELECT name, email FROM users WHERE id = ? AND role = 'customer' AND active = 1",
-            (user_id,),
-        ).fetchone()
+        user = conn.execute("""
+            SELECT name, email, role,
+                   membership_tier,
+                   membership_expiry
+            FROM users
+            WHERE id = ?
+                AND role = 'customer'
+                AND active = 1
+        """, (user_id,)).fetchone()
         if user is None:
             raise ValueError("A customer account is required.")
 
@@ -340,12 +385,36 @@ def create_reservation(
 
         rental_days = (end - start).days
 
-        total_cents = (
+        base_cents = (
             rental_days * car["daily_price_cents"]
         )
 
-        discount = savings(total_cents, 20) if coupon_wallet(conn, user_id)["welcome"] else 0
-        total_cents -= discount
+        # Import locally to avoid circular imports
+
+        from loyalty import (
+            MEMBERSHIP_PLANS,
+            get_active_membership
+        )
+
+        membership_tier = get_active_membership(user)
+
+        membership_percent = MEMBERSHIP_PLANS[
+            membership_tier
+        ]["discount"]
+
+        wallet = coupon_wallet(conn, user_id)
+
+        pricing = calculate_best_discount(
+            base_cents,
+            membership_percent,
+            wallet,
+            car["category"]
+        )
+
+        discount = pricing["discount_cents"]
+
+        total_cents = base_cents - discount
+
         token = secrets.token_urlsafe(24)
 
         cursor = conn.execute("""
@@ -355,19 +424,37 @@ def create_reservation(
                 customer_email,
                 pickup_date,
                 return_date,
-                total_cents, discount_cents,
+                total_cents,
+                discount_cents,
                 status,
-                access_token, user_id, hold_expires_at
+                access_token,
+                user_id,
+                hold_expires_at,
+                membership_tier,
+                membership_discount_percent,
+                discount_source,
+                coupon_code
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', ?, ?, datetime('now', '+30 minutes'))
+            VALUES (
+                ?, ?, ?, ?, ?, ?, ?,
+                'Pending', ?, ?,
+                datetime('now', '+30 minutes'),
+                ?, ?, ?, ?
+            )
         """, (
             car_id,
             user["name"],
             user["email"],
             pickup_date,
             return_date,
-            total_cents, discount,
-            token, user_id
+            total_cents,
+            discount,
+            token,
+            user_id,
+            membership_tier,
+            membership_percent,
+            pricing["discount_source"],
+            pricing["coupon_code"]
         ))
 
         conn.commit()
@@ -473,20 +560,75 @@ def wallet_for(user_id):
         return coupon_wallet(conn, user_id)
 
 
-def update_quote(conn, reservation, code, strict=False):
-    # Recover the saved base price; changing a coupon never changes the rental rate.
-    base = reservation["total_cents"] + reservation["discount_cents"]
-    wallet = coupon_wallet(conn, reservation["user_id"])
-    category = conn.execute("SELECT category FROM cars WHERE id = ?", (reservation["car_id"],)).fetchone()[0]
-    offer = checkout_offers(wallet, category).get(code)
-    if code and not offer and strict:
-        raise ValueError("That coupon is no longer available for this rental.")
-    discount = savings(base, offer[1] if offer else (20 if wallet["welcome"] else 0))
-    total = base - discount
-    conn.execute("""
-        UPDATE reservations SET total_cents = ?, discount_cents = ?, coupon_code = ?
+def update_quote(
+    conn,
+    reservation,
+    code,
+    strict=False
+):
+
+    # Recover the original saved rental price
+
+    base = (
+        reservation["total_cents"]
+        + reservation["discount_cents"]
+    )
+
+    wallet = coupon_wallet(
+        conn,
+        reservation["user_id"]
+    )
+
+    category = conn.execute("""
+        SELECT category
+        FROM cars
         WHERE id = ?
-    """, (total, discount, code if offer else None, reservation["id"]))
+    """, (
+        reservation["car_id"],
+    )).fetchone()[0]
+
+    offers = checkout_offers(wallet, category)
+
+    if code and code not in offers and strict:
+
+        raise ValueError(
+            "That coupon is no longer available "
+            "for this rental."
+        )
+
+    # Use the membership percentage saved at booking
+
+    membership_percent = reservation[
+        "membership_discount_percent"
+    ]
+
+    pricing = calculate_best_discount(
+        base,
+        membership_percent,
+        wallet,
+        category,
+        code
+    )
+
+    discount = pricing["discount_cents"]
+
+    total = base - discount
+
+    conn.execute("""
+        UPDATE reservations
+        SET total_cents = ?,
+            discount_cents = ?,
+            coupon_code = ?,
+            discount_source = ?
+        WHERE id = ?
+    """, (
+        total,
+        discount,
+        pricing["coupon_code"],
+        pricing["discount_source"],
+        reservation["id"]
+    ))
+
     return total
 
 

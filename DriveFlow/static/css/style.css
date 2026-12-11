@@ -2976,3 +2976,129 @@ strong, b,
     }
 
 }
+
+
+/* =====================================
+   MEMBERSHIP RENTAL DISCOUNTS
+===================================== */
+
+.membership-price-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+
+    padding: 16px;
+    margin: 15px 0;
+
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.membership-price-preview strong {
+    color: var(--good);
+    font-size: 28px;
+    font-weight: 800;
+}
+
+.membership-price-preview strong small {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.membership-price-preview p {
+    margin: 0;
+}
+
+
+/* Membership labels */
+
+.membership-mini-label {
+    display: inline-flex;
+    align-items: center;
+
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.membership-mini-label.silver,
+.booking-membership.silver {
+    color: #8c98a5;
+}
+
+.membership-mini-label.gold,
+.booking-membership.gold {
+    color: #c49a36;
+}
+
+.membership-mini-label.platinum,
+.booking-membership.platinum {
+    color: #8dbb36;
+}
+
+
+/* Discount information */
+
+.membership-savings-text {
+    color: var(--good);
+    font-weight: 600;
+}
+
+.checkout-membership {
+    padding: 12px;
+    margin: 15px 0;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+.checkout-membership p {
+    margin-top: 8px;
+    line-height: 1.5;
+}
+
+
+/* Successful reservation savings */
+
+.reservation-savings-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 15px;
+    padding: 20px;
+    margin: 20px 0;
+
+    background: rgba(90, 160, 70, 0.12);
+    border: 1px solid rgba(90, 160, 70, 0.35);
+    border-radius: 10px;
+
+    color: var(--good);
+    text-align: left;
+}
+
+.reservation-savings-banner strong {
+    font-size: 18px;
+}
+
+.reservation-savings-banner p {
+    margin: 5px 0 0;
+}
+
+
+/* Rental history */
+
+.booking-membership {
+    margin: 8px 0 0;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.booking-savings {
+    color: var(--good);
+    font-size: 12px;
+    font-weight: 600;
+    margin: 6px 0 0;
+}

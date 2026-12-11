@@ -47,3 +47,70 @@ def checkout_offers(wallet, category):
     for offer in wallet["staff_offers"]:
         offers[offer["code"]] = (offer["name"], offer["percent"])
     return offers
+
+
+# ----------------------------------
+# MEMBERSHIP AND COUPON PRICING
+# ----------------------------------
+
+def calculate_best_discount(
+    base_cents,
+    membership_percent,
+    wallet,
+    category,
+    coupon_code=None
+):
+
+    # Welcome offer always takes priority
+
+    if wallet["welcome"]:
+
+        return {
+            "discount_cents": savings(base_cents, 20),
+            "discount_percent": 20,
+            "discount_source": "Welcome",
+            "coupon_code": None
+        }
+
+    # Retrieve the selected eligible coupon
+
+    offers = checkout_offers(wallet, category)
+
+    offer = offers.get(coupon_code)
+
+    coupon_percent = offer[1] if offer else 0
+
+    # Use coupon only when it beats membership
+
+    if coupon_percent > membership_percent:
+
+        return {
+            "discount_cents": savings(
+                base_cents, coupon_percent
+            ),
+            "discount_percent": coupon_percent,
+            "discount_source": "Coupon",
+            "coupon_code": coupon_code
+        }
+
+    # Membership takes priority over equal coupons
+
+    if membership_percent > 0:
+
+        return {
+            "discount_cents": savings(
+                base_cents, membership_percent
+            ),
+            "discount_percent": membership_percent,
+            "discount_source": "Membership",
+            "coupon_code": None
+        }
+
+    # No eligible discount
+
+    return {
+        "discount_cents": 0,
+        "discount_percent": 0,
+        "discount_source": "None",
+        "coupon_code": None
+    }

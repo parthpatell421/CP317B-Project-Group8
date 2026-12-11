@@ -9,15 +9,38 @@
   {% if offers or reservation.coupon_code %}
   <form method="post" class="panel padded" action="{{ url_for('select_coupon', token=reservation.access_token) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label class="field">Apply a coupon
+    <label class="field">Choose a promotional offer
       <select name="coupon_code">
-        <option value="">No coupon</option>
+        <option value="">
+
+            {% if reservation.membership_discount_percent > 0 %}
+
+                Use membership discount
+                ({{ reservation.membership_discount_percent }}%)
+
+            {% else %}
+
+                No coupon
+
+            {% endif %}
+
+        </option>
         {% for code, (label, percent) in offers.items() %}
         <option value="{{ code }}" {% if code == reservation.coupon_code %}selected{% endif %}>{{ label }} · {{ percent }}% off</option>
         {% endfor %}
       </select>
     </label>
     <button class="button button-outline" type="submit">Update coupon</button>
+    <p class="small muted">
+
+        Your selected coupon is compared with your
+        membership discount.
+
+        Only the better eligible discount is applied.
+
+        Unused optional coupons remain available.
+
+    </p>
     <a href="{{ url_for('my_coupons') }}">My Coupons</a>
   </form>
   {% endif %}
@@ -30,8 +53,80 @@
       <section class="panel padded"><h2>Demo payment</h2><p class="notice">{{ icon('alert') }} This is a simulated payment. No real charges or card details.</p><label class="choice demo-choice"><input type="radio" name="outcome" value="Success" checked required> Simulate successful payment <span class="status status-confirmed">Demo</span></label><label class="choice demo-choice"><input type="radio" name="outcome" value="Failed"> Simulate declined payment <span class="status">Demo</span></label></section>
     </div>
     <aside class="panel padded booking-card">
-      <h2>Rental summary</h2><dl class="breakdown"><dt>Daily rate</dt><dd>{{ daily_cents|cad }}</dd><dt>Rental duration</dt><dd>{{ days }} days</dd><dt>Rental subtotal</dt><dd>{{ (reservation.total_cents + reservation.discount_cents)|cad }}</dd>{% if reservation.discount_cents %}<dt>{{ 'Coupon savings' if reservation.coupon_code else 'Welcome savings' }}</dt><dd>−{{ reservation.discount_cents|cad }}</dd>{% endif %}</dl>
-      <div class="total"><span>Total</span><strong>{{ reservation.total_cents|cad }}</strong></div>
+
+      <h2>Rental summary</h2>
+
+      {% if reservation.membership_tier != "Standard" %}
+
+          <div class="checkout-membership">
+
+              <span class="membership-mini-label
+                          {{ reservation.membership_tier | lower }}">
+
+                  ◆ {{ reservation.membership_tier }} Membership
+
+              </span>
+
+              {% if reservation.discount_source == "Welcome"
+                    or reservation.discount_source == "Coupon" %}
+
+                  <p class="small muted">
+
+                      A promotional offer provides your
+                      applied rental discount.
+
+                      Your membership tier is still
+                      recorded for this reservation.
+
+                  </p>
+
+              {% endif %}
+
+          </div>
+
+      {% endif %}
+      
+      <dl class="breakdown"><dt>Daily rate</dt><dd>{{ daily_cents|cad }}</dd><dt>Rental duration</dt><dd>{{ days }} days</dd><dt>Rental subtotal</dt><dd>{{ (reservation.total_cents + reservation.discount_cents)|cad }}
+
+      </dd>
+        {% if reservation.discount_cents %}
+
+            <dt class="membership-savings-text">
+
+                {% if reservation.discount_source == "Membership" %}
+
+                    {{ reservation.membership_tier }} savings
+                    ({{ reservation.membership_discount_percent }}%)
+
+                {% elif reservation.discount_source == "Welcome" %}
+
+                    Welcome savings (20%)
+
+                {% elif reservation.discount_source == "Coupon" %}
+
+                    Coupon savings
+
+                {% else %}
+
+                    Rental savings
+
+                {% endif %}
+
+            </dt>
+
+            <dd class="membership-savings-text">
+
+                −{{ reservation.discount_cents | cad }}
+
+            </dd>
+
+        {% endif %}
+      
+      </dl>
+      
+      
+      
+        <div class="total"><span>Total</span><strong>{{ reservation.total_cents|cad }}</strong></div>
       <p class="notice">{{ icon('clock',18) }} Pending confirmation</p>
       {% if reservation.hold_expires_at %}<p class="small muted">Your hold expires at {{ reservation.hold_expires_at }} UTC.</p>{% endif %}
       <button class="button button-primary full" type="submit">Confirm reservation {{ icon('arrow') }}</button>
