@@ -64,7 +64,20 @@
       <form method="get" action="{{ url_for('car_details', car_id=car.id) }}" class="form-stack date-form">
         <input type="hidden" name="back" value="{{ back }}">
         <label class="field">Pickup date<input type="date" name="pickup_date" min="{{ today }}" value="{{ start }}" required></label>
+        
         <label class="field">Return date<input type="date" name="return_date" min="{{ today }}" value="{{ end }}" required></label>
+
+        <p class="small muted">
+
+            {{ icon('clock', 16) }}
+
+            Scheduled pickup time: 9:00 AM Eastern Time.
+
+            Membership cancellation deadlines are
+            calculated from this time.
+
+        </p>
+
         <button type="submit" class="button button-outline full">Check dates &amp; price</button>
       </form>
       {% if days %}

@@ -31,7 +31,10 @@ from database import (
     simulate_payment,
     get_catalogue_vehicles,
     release_pending,
-    get_latest_simulated_payment
+    get_latest_simulated_payment,
+    calculate_cancellation,
+    cancel_reservation,
+    get_cancellation
 )
 
 from secrets import token_urlsafe
@@ -46,6 +49,9 @@ from auth import init_auth, owned_reservation
 from smartmatch import smartmatch
 from loyalty import loyalty
 from catalogue import catalogue_options, filter_vehicles, rental_dates, vehicle_image, CATEGORIES
+
+from flask import flash
+from secrets import compare_digest
 
 app = Flask(__name__)
 
@@ -202,6 +208,120 @@ def release_reservation(token):
         abort(400, "Only pending reservations can be released.")
     return redirect(url_for("car_details", car_id=reservation["car_id"],
                             pickup_date=reservation["pickup_date"], return_date=reservation["return_date"]))
+
+
+# ----------------------------------
+# CANCEL CUSTOMER RESERVATION
+# ----------------------------------
+
+@app.route(
+    "/reservation/<token>/cancel",
+    methods=["GET", "POST"]
+)
+def cancel_booking(token):
+
+    reservation = owned_reservation(token)
+
+    if reservation is None:
+        abort(404)
+
+    reservation_id = reservation["id"]
+
+    user_id = g.user["id"]
+
+    if request.method == "POST":
+
+        quote = session.get(
+            "cancellation_quote", {}
+        )
+
+        submitted_token = request.form.get(
+            "cancellation_token", ""
+        )
+
+        expected_token = quote.get("token", "")
+
+        if (
+            quote.get("reservation_id") != reservation_id
+
+            or quote.get("user_id") != user_id
+
+            or not expected_token
+
+            or not compare_digest(
+                expected_token,
+                submitted_token
+            )
+        ):
+
+            abort(
+                400,
+                "Invalid cancellation request. Please try again."
+            )
+
+        try:
+
+            details = cancel_reservation(
+                reservation_id,
+                user_id,
+                quote["fee"],
+                quote["refund"]
+            )
+
+        except ValueError as error:
+
+            session.pop("cancellation_quote", None)
+
+            flash(str(error))
+
+            return redirect(
+                url_for(
+                    "cancel_booking",
+                    token=token
+                )
+            )
+
+        session.pop("cancellation_quote", None)
+
+        return redirect(
+            url_for(
+                "demo_payment_result",
+                token=token
+            )
+        )
+
+    # Calculate the cancellation quote
+
+    try:
+
+        details = calculate_cancellation(
+            reservation
+        )
+
+    except ValueError as error:
+
+        flash(str(error))
+
+        return redirect(
+            url_for("auth.my_reservations")
+        )
+
+    cancellation_token = token_urlsafe(32)
+
+    session["cancellation_quote"] = {
+        "reservation_id": reservation_id,
+        "user_id": user_id,
+        "token": cancellation_token,
+        "fee": details["cancellation_fee_cents"],
+        "refund": details["refund_cents"]
+    }
+
+    return render_template(
+        "cancel_reservation.html",
+        reservation=reservation,
+        cancellation=details,
+        cancellation_token=cancellation_token
+    )
 
 
 # ----------------------------------
@@ -509,9 +629,9 @@ def submit_demo_payment(token):
 # ----------------------------------
 # SIMULATED PAYMENT RESULT
 # ----------------------------------
-
 @app.route("/demo-payment-result/<token>")
 def demo_payment_result(token):
+
     reservation = owned_reservation(token)
 
     if reservation is None:
@@ -521,10 +641,15 @@ def demo_payment_result(token):
         reservation["id"]
     )
 
+    cancellation = get_cancellation(
+        reservation["id"]
+    )
+
     return render_template(
         "demo_payment_result.html",
         reservation=reservation,
-        payment=payment
+        payment=payment,
+        cancellation=cancellation
     )
 
 

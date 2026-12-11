@@ -8,14 +8,61 @@ def savings(cents, percent):
 
 def coupon_wallet(conn, user_id):
     # Pending, expired and failed rentals do not earn or redeem a coupon.
+    # Confirmed rentals earn promotional rewards
+
     history = conn.execute("""
-        SELECT cars.category, reservations.coupon_code
-        FROM reservations JOIN cars ON cars.id = reservations.car_id
-        WHERE user_id = ? AND status = 'Confirmed'
+        SELECT cars.category,
+               reservations.coupon_code
+
+        FROM reservations
+
+        JOIN cars
+            ON cars.id = reservations.car_id
+
+        WHERE reservations.user_id = ?
+            AND reservations.status = 'Confirmed'
+
     """, (user_id,)).fetchall()
+
     paid = len(history)
-    used = Counter(row["coupon_code"] for row in history)
-    categories = Counter(row["category"] for row in history)
+
+    categories = Counter(
+        row["category"] for row in history
+    )
+
+    # Previously paid rentals keep their coupons consumed,
+    # even if the reservation is later cancelled.
+
+    redeemed_history = conn.execute("""
+        SELECT r.id, r.coupon_code
+
+        FROM reservations r
+
+        WHERE r.user_id = ?
+
+            AND r.status IN (
+                'Confirmed', 'Cancelled'
+            )
+
+            AND EXISTS (
+
+                SELECT 1
+
+                FROM simulated_payments p
+
+                WHERE p.reservation_id = r.id
+                    AND p.outcome = 'Success'
+
+            )
+
+    """, (user_id,)).fetchall()
+
+    used = Counter(
+        row["coupon_code"]
+        for row in redeemed_history
+    )
+
+    previously_paid = len(redeemed_history)
     peak = max(categories.values(), default=0)
     # Show active staff offers that this customer has not previously redeemed.
     staff_offers = []
@@ -25,7 +72,7 @@ def coupon_wallet(conn, user_id):
             staff_offers.append({"code": code, "name": row["name"], "percent": row["percent"]})
     return {
         "staff_offers": staff_offers,
-        "welcome": max(0, 1 - paid),
+        "welcome": max(0, 1 - previously_paid),
         "usual": sorted(
             category for category, count in categories.items()
             if count == peak and count >= 2 and paid >= 3 and not used["FAVORITE10"]

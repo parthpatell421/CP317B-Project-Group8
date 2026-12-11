@@ -71,36 +71,6 @@ DriveFlow | Edit profile
 
             </label>
 
-            <label class="field">
-
-                Phone number
-
-                <span class="phone-input">
-
-                    <span class="country-code">
-                        🇨🇦 +1
-                    </span>
-
-                    <input
-                        type="tel"
-                        id="phone_number"
-                        name="phone_number"
-                        value="{{ request.form.get(
-                            'phone_number',
-                            current_user.phone_number[2:]
-                            if current_user.phone_number.startswith('+1')
-                            else current_user.phone_number
-                        ) }}"
-                        placeholder="(519) 555-0123"
-                        autocomplete="tel-national"
-                        inputmode="numeric"
-                        maxlength="14"
-                        required
-                    >
-
-                </span>
-
-            </label>
 
             <hr class="profile-divider">
 

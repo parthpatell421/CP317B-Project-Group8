@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% from '_components.html' import icon, photo, badge with context %}
+
+{% block title %}
+DriveFlow | Cancel reservation
+{% endblock %}
+
+{% block content %}
+
+<main class="container cancellation-page">
+
+    <div class="page-heading">
+
+        <p class="eyebrow">
+            MANAGE YOUR RESERVATION
+        </p>
+
+        <h1>Cancel your reservation.</h1>
+
+        <p>
+            Review your cancellation details
+            before confirming.
+        </p>
+
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+
+        {% for message in messages %}
+
+            <p class="notice" role="alert">
+                {{ message }}
+            </p>
+
+        {% endfor %}
+
+    {% endwith %}
+
+    <div class="detail-grid">
+
+        <div class="detail-main">
+
+            <!-- RESERVATION INFORMATION -->
+
+            <section class="panel padded">
+
+                {{ photo(reservation, 'cancellation-photo') }}
+
+                <h2>
+                    {{ reservation.make }}
+                    {{ reservation.model }}
+                </h2>
+
+                <p class="muted">
+
+                    Reservation #{{ reservation.id }}
+
+                </p>
+
+                {{ badge(reservation.status) }}
+
+                <dl class="breakdown">
+
+                    <dt>Pickup date</dt>
+
+                    <dd>
+
+                        {{ reservation.pickup_date | date_label }}
+
+                    </dd>
+
+                    <dt>Scheduled pickup time</dt>
+
+                    <dd>9:00 AM Eastern</dd>
+
+                    <dt>Return date</dt>
+
+                    <dd>
+
+                        {{ reservation.return_date | date_label }}
+
+                    </dd>
+
+                    <dt>Membership at booking</dt>
+
+                    <dd>
+
+                        {{ cancellation.membership_tier }}
+
+                    </dd>
+
+                </dl>
+
+            </section>
+
+
+            <!-- CANCELLATION POLICY -->
+
+            <section class="panel padded">
+
+                <h2>Cancellation policy</h2>
+
+                <p class="booking-membership
+                          {{ cancellation.membership_tier | lower }}">
+
+                    ◆ {{ cancellation.membership_tier }}
+                    Membership
+
+                </p>
+
+                {% if reservation.status == "Pending" %}
+
+                    <p class="cancellation-free">
+
+                        {{ icon('check') }}
+
+                        Your unpaid reservation can
+                        be cancelled without a fee.
+
+                    </p>
+
+                {% elif cancellation.cancellation_fee_cents == 0 %}
+
+                    <p class="cancellation-free">
+
+                        {{ icon('check') }}
+
+                        You can cancel this reservation
+                        without a fee.
+
+                    </p>
+
+                {% elif cancellation.required_hours is none %}
+
+                    <p class="cancellation-warning">
+
+                        {{ icon('alert') }}
+
+                        Standard membership cancellation
+                        fees apply.
+
+                    </p>
+
+                {% else %}
+
+                    <p class="cancellation-warning">
+
+                        {{ icon('alert') }}
+
+                        Your free cancellation period
+                        has ended.
+
+                    </p>
+
+                {% endif %}
+
+                {% if cancellation.required_hours is not none %}
+
+                    <p class="muted">
+
+                        Your membership requires at least
+                        {{ cancellation.required_hours }}
+                        hours' notice for free cancellation
+                        on paid reservations.
+
+                    </p>
+
+                {% endif %}
+
+                <p class="muted">
+
+                    Approximately
+                    {{ "%.1f" | format(
+                        cancellation.hours_remaining
+                    ) }}
+                    hours until scheduled pickup.
+
+                </p>
+
+            </section>
+
+        </div>
+
+
+        <!-- REFUND SUMMARY -->
+
+        <aside class="panel padded booking-card">
+
+            <h2>Refund summary</h2>
+
+            <dl class="breakdown">
+
+                <dt>Original payment</dt>
+
+                <dd>
+
+                    {{ cancellation.amount_paid_cents | cad }}
+
+                </dd>
+
+                <dt>Cancellation fee</dt>
+
+                <dd class="cancellation-fee">
+
+                    −{{ cancellation.cancellation_fee_cents | cad }}
+
+                </dd>
+
+            </dl>
+
+            <div class="total">
+
+                <span>Simulated refund</span>
+
+                <strong class="membership-savings-text">
+
+                    {{ cancellation.refund_cents | cad }}
+
+                </strong>
+
+            </div>
+
+            <p class="small muted">
+
+                Once cancelled, this reservation cannot
+                be restored. You will need to create
+                a new reservation.
+
+            </p>
+
+            <form method="post"
+                  action="{{ url_for(
+                      'cancel_booking',
+                      token=reservation.access_token
+                  ) }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <input type="hidden"
+                       name="cancellation_token"
+                       value="{{ cancellation_token }}">
+
+                <button type="submit"
+                        class="button cancellation-confirm-button full">
+
+                    Confirm cancellation
+
+                </button>
+
+            </form>
+
+            <a href="{{ url_for('auth.my_reservations') }}"
+               class="button button-outline full cancellation-back">
+
+                Keep my reservation
+
+            </a>
+
+            <p class="small muted center">
+
+                Simulated refunds only.
+                No real money is transferred.
+
+            </p>
+
+        </aside>
+
+    </div>
+
+</main>
+
+{% endblock %}

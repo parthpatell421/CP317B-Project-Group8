@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 from datetime import timedelta
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -41,38 +42,16 @@ CUSTOMER_ROUTES = {
     "loyalty.submit_payment",
     "loyalty.payment_result",
     "loyalty.cancel_membership",
+    "cancel_booking",
 }
 
 
-def normalize_phone_number(phone_number):
-
-    phone_number = phone_number.strip()
-
-    if not re.fullmatch(
-        r"\+?[0-9() -]+",
-        phone_number
-    ):
-        raise ValueError(
-            "Enter a valid phone number."
-        )
-
-    digits = re.sub(r"\D", "", phone_number)
-
-    if len(digits) == 11 and digits.startswith("1"):
-        digits = digits[1:]
-
-    if len(digits) != 10:
-        raise ValueError(
-            "Phone number must contain 10 digits."
-        )
-
-    return "+1" + digits
 
 # ----------------------------------
 # UPDATE CUSTOMER INFORMATION
 # ----------------------------------
 
-def update_user(user_id, name, email, phone_number):
+def update_user(user_id, name, email):
 
     name = name.strip()
     email = email.strip().lower()
@@ -85,10 +64,6 @@ def update_user(user_id, name, email, phone_number):
     ):
         raise ValueError("Enter a valid email address.")
 
-    phone_number = normalize_phone_number(
-        phone_number
-    )
-
     try:
 
         with database.get_connection() as conn:
@@ -96,15 +71,13 @@ def update_user(user_id, name, email, phone_number):
             cursor = conn.execute("""
                 UPDATE users
                 SET name = ?,
-                    email = ?,
-                    phone_number = ?
+                    email = ?
                 WHERE id = ?
                     AND role = 'customer'
                     AND active = 1
             """, (
                 name,
                 email,
-                phone_number,
                 user_id
             ))
 
@@ -121,10 +94,7 @@ def update_user(user_id, name, email, phone_number):
 
 
 
-def create_user(
-    name, email, password,
-    role="customer", phone_number=None
-):
+def create_user(name, email, password, role="customer"):
 
     name = name.strip()
     email = email.strip().lower()
@@ -145,14 +115,8 @@ def create_user(
     if role not in ("customer", "admin"):
         raise ValueError("Invalid account role.")
 
-    if phone_number is not None:
-        phone_number = normalize_phone_number(
-            phone_number
-        )
-    else:
-        phone_number = ""
-
     try:
+
         with database.get_connection() as conn:
 
             cursor = conn.execute("""
@@ -160,21 +124,20 @@ def create_user(
                     name,
                     email,
                     password_hash,
-                    role,
-                    phone_number
+                    role
                 )
-                VALUES (?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?)
             """, (
                 name,
                 email,
                 generate_password_hash(password),
-                role,
-                phone_number
+                role
             ))
 
             return cursor.lastrowid
 
     except sqlite3.IntegrityError:
+
         raise ValueError(
             "An account with that email already exists."
         ) from None
@@ -217,8 +180,9 @@ def init_auth(app):
             with database.get_connection() as conn:
                 g.user = conn.execute(
                     """
-                    SELECT id, name, email, role, phone_number,
-                        membership_tier, membership_expiry
+                    SELECT id, name, email, role,
+                        membership_tier,
+                        membership_expiry
                     FROM users
                     WHERE id = ? AND active = 1
                     """,
@@ -293,7 +257,6 @@ def register():
 
         name = request.form.get("name", "")
         email = request.form.get("email", "")
-        phone_number = request.form.get("phone_number", "")
         password = request.form.get("password", "")
 
         if password != request.form.get(
@@ -306,16 +269,7 @@ def register():
 
             try:
 
-                phone_number = normalize_phone_number(
-                    phone_number
-                )
-
-                create_user(
-                    name,
-                    email,
-                    password,
-                    phone_number=phone_number
-                )
+                create_user(name, email, password)
 
                 return start_session(find_user(email))
 
@@ -329,7 +283,6 @@ def register():
         error=error,
         next_url=safe_next(request.values.get("next"))
     ), 400 if error else 200
-
 
 
 @auth.route("/login", methods=["GET", "POST"])
@@ -354,14 +307,61 @@ def logout():
 
 @auth.get("/my-reservations")
 def my_reservations():
+
+    user_id = g.user["id"]
+
     with database.get_connection() as conn:
+
         database.expire_pending(conn)
+
         reservations = conn.execute("""
-            SELECT reservations.*, cars.make, cars.model, cars.category, cars.seats
-            FROM reservations JOIN cars ON cars.id = reservations.car_id
-            WHERE user_id = ? ORDER BY reservations.id DESC
-        """, (g.user["id"],)).fetchall()
-    return render_template("my_reservations.html", reservations=reservations)
+            SELECT reservations.*,
+                   cars.make,
+                   cars.model,
+                   cars.category,
+                   cars.seats
+
+            FROM reservations
+
+            JOIN cars
+                ON cars.id = reservations.car_id
+
+            WHERE user_id = ?
+
+            ORDER BY reservations.id DESC
+
+        """, (user_id,)).fetchall()
+
+    # Calculate customer savings
+
+    savings = database.get_customer_savings(user_id)
+
+    # Determine which reservations can be cancelled
+
+    cancellable_ids = []
+
+    for booking in reservations:
+
+        try:
+
+            database.calculate_cancellation(booking)
+
+            cancellable_ids.append(booking["id"])
+
+        except ValueError:
+
+            pass
+
+    today = date.today()
+
+    return render_template(
+        "my_reservations.html",
+        reservations=reservations,
+        savings=savings,
+        cancellable_ids=cancellable_ids,
+        current_month=today.strftime("%B %Y"),
+        current_year=today.year
+    )
 
 
 # ----------------------------------
@@ -377,9 +377,6 @@ def edit_profile():
 
         name = request.form.get("name", "")
         email = request.form.get("email", "")
-        phone_number = request.form.get(
-            "phone_number", ""
-        )
 
         current_password = request.form.get(
             "current_password", ""
@@ -412,8 +409,7 @@ def edit_profile():
                 update_user(
                     g.user["id"],
                     name,
-                    email,
-                    phone_number
+                    email
                 )
 
                 flash(

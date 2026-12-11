@@ -1,5 +1,6 @@
 
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 import secrets
 import sqlite3
 import os
@@ -11,6 +12,15 @@ from promotion import (
     savings,
     calculate_best_discount
 )
+
+# Reservation cancellation settings
+
+CANCELLATION_FEE_CENTS = 5000
+
+PICKUP_TIME = time(9, 0)
+
+RENTAL_TIMEZONE = ZoneInfo("America/Toronto")
+
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get(
@@ -113,12 +123,6 @@ def initialize_database():
             )
         }
 
-        if "phone_number" not in user_columns:
-            conn.execute("""
-                ALTER TABLE users
-                ADD COLUMN phone_number TEXT
-                NOT NULL DEFAULT ''
-            """)
 
 
         # Loyalty membership migrations
@@ -217,6 +221,37 @@ def initialize_database():
             conn.execute("ALTER TABLE reservations ADD COLUMN hold_expires_at TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS reservations_dates_idx ON reservations(car_id, status, pickup_date, return_date)")
 
+        # Reservation cancellation history
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS cancellations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                reservation_id INTEGER NOT NULL UNIQUE,
+
+                user_id INTEGER NOT NULL,
+
+                membership_tier TEXT NOT NULL,
+
+                amount_paid_cents INTEGER NOT NULL
+                    CHECK(amount_paid_cents >= 0),
+
+                cancellation_fee_cents INTEGER NOT NULL
+                    CHECK(cancellation_fee_cents >= 0),
+
+                refund_cents INTEGER NOT NULL
+                    CHECK(refund_cents >= 0),
+
+                cancelled_at TEXT NOT NULL
+                    DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY (reservation_id)
+                    REFERENCES reservations(id),
+
+                FOREIGN KEY (user_id)
+                    REFERENCES users(id)
+            )
+        """)
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -327,8 +362,17 @@ def create_reservation(
     end = date.fromisoformat(return_date)
 
     # Check rental dates
-    if start < date.today():
-        raise ValueError("Pickup date cannot be in the past.")
+    pickup_datetime = datetime.combine(
+        start,
+        PICKUP_TIME,
+        tzinfo=RENTAL_TIMEZONE
+    )
+
+    if pickup_datetime <= datetime.now(RENTAL_TIMEZONE):
+
+        raise ValueError(
+            "The scheduled pickup time has already passed."
+        )
 
     if end <= start:
         raise ValueError(
@@ -786,3 +830,351 @@ def apply_rate_import(changes):
             """, (change["new"], change["id"], change["old"]))
             if updated.rowcount != 1:
                 raise ValueError("Vehicle rates changed after the preview. Preview the prices again.")
+
+# ----------------------------------
+# CUSTOMER SAVINGS DASHBOARD
+# ----------------------------------
+
+def get_customer_savings(user_id):
+
+    with get_connection() as conn:
+
+        result = conn.execute("""
+            WITH paid_reservations AS (
+
+                SELECT
+                    r.id,
+                    r.discount_cents,
+                    r.discount_source,
+                    DATE(
+                        MIN(p.created_at),
+                        'localtime'
+                    ) AS payment_date
+
+                FROM reservations r
+
+                JOIN simulated_payments p
+                    ON p.reservation_id = r.id
+
+                WHERE r.user_id = ?
+                    AND r.status = 'Confirmed'
+                    AND p.outcome = 'Success'
+
+                GROUP BY r.id
+
+            )
+
+            SELECT
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN strftime('%Y-%m', payment_date)
+                            = strftime('%Y-%m', 'now', 'localtime')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS monthly_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN strftime('%Y', payment_date)
+                            = strftime('%Y', 'now', 'localtime')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS yearly_savings,
+
+                COALESCE(
+                    SUM(discount_cents), 0
+                ) AS lifetime_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN discount_source = 'Membership'
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS membership_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN discount_source IN ('Welcome', 'Coupon')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS promotional_savings,
+
+                COUNT(
+                    CASE
+                        WHEN discount_cents > 0
+                        THEN 1
+                    END
+                ) AS discounted_rentals
+
+            FROM paid_reservations
+
+        """, (user_id,)).fetchone()
+
+        return dict(result)
+
+
+# ----------------------------------
+# RESERVATION CANCELLATION CALCULATOR
+# ----------------------------------
+
+def calculate_cancellation(booking):
+
+    from loyalty import MEMBERSHIP_PLANS
+
+    if booking["status"] not in (
+        "Pending", "Confirmed"
+    ):
+
+        raise ValueError(
+            "This reservation cannot be cancelled."
+        )
+
+    now = datetime.now(RENTAL_TIMEZONE)
+
+    pickup_datetime = datetime.combine(
+        date.fromisoformat(booking["pickup_date"]),
+        PICKUP_TIME,
+        tzinfo=RENTAL_TIMEZONE
+    )
+
+    seconds_remaining = (
+        pickup_datetime.timestamp()
+        - now.timestamp()
+    )
+
+    hours_remaining = seconds_remaining / 3600
+
+    if hours_remaining <= 0:
+
+        raise ValueError(
+            "The scheduled pickup time has passed."
+        )
+
+    # Existing pending reservations have a 30-minute hold
+
+    if (
+        booking["status"] == "Pending"
+        and booking["hold_expires_at"]
+    ):
+
+        hold_expiry = datetime.fromisoformat(
+            booking["hold_expires_at"] + "+00:00"
+        )
+
+        if hold_expiry.timestamp() <= now.timestamp():
+
+            raise ValueError(
+                "This reservation hold has expired."
+            )
+
+    # Retrieve membership recorded at booking
+
+    tier = booking["membership_tier"]
+
+    if tier not in MEMBERSHIP_PLANS:
+
+        tier = "Standard"
+
+    required_hours = MEMBERSHIP_PLANS[
+        tier
+    ]["cancellation_hours"]
+
+    cancellation_deadline = None
+
+    if required_hours is not None:
+
+        cancellation_deadline = int(
+            (
+                pickup_datetime.timestamp()
+                - required_hours * 3600
+            ) * 1000
+        )
+
+    # Unpaid reservations can be cancelled for free
+
+    if booking["status"] == "Pending":
+
+        amount_paid = 0
+        cancellation_fee = 0
+
+    else:
+
+        amount_paid = booking["total_cents"]
+
+        if (
+            required_hours is not None
+            and hours_remaining >= required_hours
+        ):
+
+            cancellation_fee = 0
+
+        else:
+
+            cancellation_fee = min(
+                CANCELLATION_FEE_CENTS,
+                amount_paid
+            )
+
+    refund = amount_paid - cancellation_fee
+
+    return {
+        "membership_tier": tier,
+        "required_hours": required_hours,
+        "hours_remaining": hours_remaining,
+        "amount_paid_cents": amount_paid,
+        "cancellation_fee_cents": cancellation_fee,
+        "refund_cents": refund,
+        "cancellation_deadline": cancellation_deadline,
+        "pickup_timestamp": int(
+            pickup_datetime.timestamp() * 1000
+        )
+    }
+
+
+# ----------------------------------
+# PROCESS RESERVATION CANCELLATION
+# ----------------------------------
+
+def cancel_reservation(
+    reservation_id,
+    user_id,
+    expected_fee,
+    expected_refund
+):
+
+    conn = get_connection()
+
+    try:
+
+        conn.execute("BEGIN IMMEDIATE")
+
+        expire_pending(conn)
+
+        booking = conn.execute("""
+            SELECT *
+            FROM reservations
+            WHERE id = ?
+                AND user_id = ?
+        """, (
+            reservation_id,
+            user_id
+        )).fetchone()
+
+        if booking is None:
+
+            raise ValueError(
+                "Reservation not found."
+            )
+
+        details = calculate_cancellation(booking)
+
+        # Ensure the customer reviewed the current fee
+
+        if (
+            details["cancellation_fee_cents"]
+                != expected_fee
+
+            or details["refund_cents"]
+                != expected_refund
+        ):
+
+            raise ValueError(
+                "Your cancellation amount has changed. "
+                "Please review the updated amount."
+            )
+
+        # Verify confirmed reservations have a payment
+
+        if booking["status"] == "Confirmed":
+
+            payment = conn.execute("""
+                SELECT amount_cents
+                FROM simulated_payments
+                WHERE reservation_id = ?
+                    AND outcome = 'Success'
+                ORDER BY id DESC
+                LIMIT 1
+            """, (reservation_id,)).fetchone()
+
+            if (
+                payment is None
+                or payment["amount_cents"]
+                    != details["amount_paid_cents"]
+            ):
+
+                raise ValueError(
+                    "The original payment could not be verified."
+                )
+
+        # Record cancellation and simulated refund
+
+        conn.execute("""
+            INSERT INTO cancellations (
+                reservation_id,
+                user_id,
+                membership_tier,
+                amount_paid_cents,
+                cancellation_fee_cents,
+                refund_cents
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            reservation_id,
+            user_id,
+            details["membership_tier"],
+            details["amount_paid_cents"],
+            details["cancellation_fee_cents"],
+            details["refund_cents"]
+        ))
+
+        cursor = conn.execute("""
+            UPDATE reservations
+            SET status = 'Cancelled'
+            WHERE id = ?
+                AND user_id = ?
+                AND status IN ('Pending', 'Confirmed')
+        """, (
+            reservation_id,
+            user_id
+        ))
+
+        if cursor.rowcount != 1:
+
+            raise ValueError(
+                "This reservation could not be cancelled."
+            )
+
+        conn.commit()
+
+        return details
+
+    except Exception:
+
+        conn.rollback()
+
+        raise
+
+    finally:
+
+        conn.close()
+
+
+
+# ----------------------------------
+# RETRIEVE CANCELLATION DETAILS
+# ----------------------------------
+
+def get_cancellation(reservation_id):
+
+    with get_connection() as conn:
+
+        return conn.execute("""
+            SELECT *
+            FROM cancellations
+            WHERE reservation_id = ?
+        """, (reservation_id,)).fetchone()

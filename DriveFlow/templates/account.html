@@ -11,26 +11,6 @@
     <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
       {% if registering %}<label class="field">Full name<input name="name" autocomplete="name" maxlength="100" required></label>{% endif %}
       <label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-      {% if registering %}
-      <label class="field">
-          Phone number
-          <span class="phone-input">
-              <span class="country-code">
-                  🇨🇦 +1
-              </span>
-              <input
-                  type="tel"
-                  id="phone_number"
-                  name="phone_number"
-                  placeholder="(519) 555-0123"
-                  autocomplete="tel-national"
-                  inputmode="numeric"
-                  maxlength="14"
-                  required
-              >
-          </span>
-      </label>
-      {% endif %}
       <label class="field">Password<input name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if registering else 'current-password' }}" {% if registering %}minlength="8"{% endif %} required></label>
       {% if registering %}<label class="field">Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>{% endif %}
       <button class="button button-primary full" type="submit">{{ 'Create account' if registering else 'Sign in' }} {{ icon('arrow') }}</button>
