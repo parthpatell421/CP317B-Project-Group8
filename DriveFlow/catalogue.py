@@ -76,5 +76,7 @@ def vehicle_image(car):
     return {
         ("honda", "accord"): "honda-accord.jpg",
         ("mercedes-benz", "gle"): "mercedes-gle.jpg",
-        ("audi", "a5"): "audi-a5.jpg",
+        ("audi", "a5"): "audi-a5.jpg", ("toyota", "corolla"): "toyota-corolla.jpg",("nissan", "versa"): "nissan-versa.jpg",
+        ("porsche", "cayenne"): "porsche-cayenne.jpg",("kia", "seltos"): "kia-seltos.jpg",
+        ("nissan", "rogue"): "nissan-rogue.jpg",("kia", "carnival"): "kia-carnival.jpg",
     }.get(key)

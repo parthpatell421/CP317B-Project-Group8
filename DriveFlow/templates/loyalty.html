@@ -286,6 +286,25 @@ DriveFlow | Loyalty
         </p>
 
         <p>
+            Track your monthly, yearly and lifetime rental
+            savings directly from your account.
+
+            Your savings dashboard includes membership
+            discounts, welcome offers and promotional coupons.
+        </p>
+
+        {% if current_user and current_user.role == "customer" %}
+
+            <a href="{{ url_for('auth.my_reservations') }}"
+            class="button button-outline">
+
+                View my savings {{ icon('arrow') }}
+
+            </a>
+
+        {% endif %}
+
+        <p>
             Confirmed rentals can be cancelled through pickup day before handover. Standard customers pay up to CA$30; active Silver, Gold and Platinum members cancel free.
         </p>
 

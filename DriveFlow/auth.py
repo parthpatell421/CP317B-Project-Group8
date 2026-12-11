@@ -3,7 +3,7 @@ import os
 import re
 import secrets
 import sqlite3
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -364,8 +364,26 @@ def logout():
 
 @auth.get("/my-reservations")
 def my_reservations():
-    reservations = database.customer_reservations(g.user["id"])
-    return render_template("my_reservations.html", reservations=reservations)
+
+    user_id = g.user["id"]
+
+    reservations = database.customer_reservations(
+        user_id
+    )
+
+    savings = database.get_customer_savings(
+        user_id
+    )
+
+    today = date.today()
+
+    return render_template(
+        "my_reservations.html",
+        reservations=reservations,
+        savings=savings,
+        current_month=today.strftime("%B %Y"),
+        current_year=today.year
+    )
 
 
 # ----------------------------------
