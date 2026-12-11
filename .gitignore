@@ -8,3 +8,6 @@ __pycache__/
 *.db-wal
 *.db-shm
 .DS_Store
+
+# Generated grading databases
+driveflow-demo.sqlite*

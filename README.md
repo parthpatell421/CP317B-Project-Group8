@@ -4,61 +4,30 @@
 CP317 Software Engineering Group Project  
 Group 08 — Fall 2026
 
-## About the Project
+## Start here
 
-DriveFlow is a car rental website developed with Python,
-Flask, SQLite, HTML, CSS, and JavaScript.
+- [Live DriveFlow site](https://driveflow-hosting-production.up.railway.app/)
+- [User manual and grading scenarios](docs/user-manual.md)
+- Final project source: `fida` branch. The separate submission database contains fictional accounts, reservations, a review, a pending delivery request, a service block, and a staff offer. Login details are supplied privately.
 
-The application supports:
-- Vehicle listings and category filtering
-- Vehicle details and customer reviews
-- Rental reservation requests
-- Booking date validation
-- Vehicle inventory management
-- Staff reservation dashboard
+DriveFlow is a Flask and SQLite rental prototype for CP317 Group 08. Customers can search vehicles, use SmartMatch, book rentals, simulate checkout, and manage reservations, coupons, and memberships. Staff can manage inventory, rates, reservations, reviews, and fleet availability.
 
-This is a local academic prototype.
+## Run locally
 
-## Requirements
+From the repository root on Windows PowerShell:
 
-- Python 3.10 or newer (Personally I am using 3.15.2)
-- Git
-- VS Code (recommended)
+```powershell
+cd DriveFlow
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m flask --app app run
+```
 
-## Installation
+On macOS or Linux, use `python3 -m venv .venv` and replace the Windows interpreter path with `./.venv/bin/python`. Visit <http://127.0.0.1:5000/>.
 
-1. Clone the repository.
-2. Open the DriveFlow folder in VS Code.
-3. Create a virtual environment.
-4. Activate the environment.
-5. Install dependencies.
-6. Run the Flask application.
+For the submitted database, copy `driveflow-demo.sqlite` into the `DriveFlow` folder and set `$env:DRIVEFLOW_DATABASE_PATH = "$PWD/driveflow-demo.sqlite"` in PowerShell before starting Flask. On macOS or Linux, run `export DRIVEFLOW_DATABASE_PATH="$PWD/driveflow-demo.sqlite"`. Use the matching local credentials. To create a fresh sample instead, run `python seed_submission_demo.py driveflow-demo.sqlite` using the virtual environment interpreter and save the printed logins privately. The seeder requires a new file path. Without a custom database path the app creates a local `driveflow.db`; run `python -m flask --app app create-admin` with the virtual environment interpreter to create a local admin.
 
-## Database
-
-SQLite is used for local development.
-
-The database file is not uploaded to GitHub.
-Running the application initializes the database and
-creates the example vehicle records automatically.
-
-Each developer has their own local database. The demo fleet includes models
-listed by DiscoverCars in the Toronto area. These use editable sample rates,
-and existing cars with the same make and model are kept. A provider listing
-marked “or similar” still does not count as an exact model quote.
-
-## Project Structure
-
-- app.py — Flask routes and application logic
-- database.py — SQLite operations
-- templates/ — HTML/Jinja pages
-- static/css/ — Stylesheets
-- static/js/ — JavaScript
-- static/images/ — Vehicle images
-- tests/ — Automated tests
-
-
-
+Run automated checks inside `DriveFlow/` with `python -m unittest discover -s tests -v` using the same interpreter. App routes are in `app.py`, account handling in `auth.py`, database operations in `database.py` and `operations.py`, and user interface files in `templates/` and `static/`.
 
 ## SmartMatch (explainable recommendation engine)
 
@@ -115,7 +84,7 @@ python app.py
 
 Open http://127.0.0.1:5000. Register a customer using the web interface. The
 administrator command prompts for credentials and is optional if you already
-have an administrator account. No production deployment is required.
+have an administrator account. See the Railway section for hosted configuration.
 
 New pending reservations hold the vehicle for 30 minutes and can be
 released by their owner from checkout. Timed-out holds become Expired, not
@@ -129,7 +98,7 @@ placeholder. Ratings are calculated from database records and are not marked
 as verified. Inter is distributed under SIL OFL 1.1; its license is included.
 This prototype does not implement real payments,
 multi-location rentals, verified review submissions or invitation-only access.
-The development server is for local demonstrations, not public hosting.
+The development server is intended for local use.
 
 Test from the application directory:
 
