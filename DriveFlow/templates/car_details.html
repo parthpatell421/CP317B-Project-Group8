@@ -65,6 +65,17 @@
         <input type="hidden" name="back" value="{{ back }}">
         <label class="field">Pickup date<input type="date" name="pickup_date" min="{{ today }}" value="{{ start }}" required></label>
         <label class="field">Return date<input type="date" name="return_date" min="{{ today }}" value="{{ end }}" required></label>
+
+        <p class="small muted">
+
+            {{ icon('clock', 16) }}
+
+            Membership cancellation deadlines are
+            calculated from 9:00 AM Eastern Time
+            on your scheduled pickup date.
+
+        </p>
+
         <button type="submit" class="button button-outline full">Check dates &amp; price</button>
       </form>
       {% if days %}<p class="muted">{{ days }} rental day{{ 's' if days != 1 else '' }}</p><hr><h3>Price breakdown</h3><dl class="breakdown"><dt>Rental rate × {{ days }} days</dt><dd>{{ (car.daily_price_cents*days)|cad }}</dd></dl>{% if rental_savings(car.daily_price_cents*days) %}<dl class="breakdown"><dt>{{ automatic_discount_label }}</dt><dd>−{{ rental_savings(car.daily_price_cents*days)|cad }}</dd></dl>{% endif %}<div class="total"><span>Estimated total</span><strong>{{ (car.daily_price_cents*days-rental_savings(car.daily_price_cents*days))|cad }}</strong></div><p class="small muted">Eligibility and price are rechecked at booking. Optional coupons are selected at checkout.</p>{% endif %}

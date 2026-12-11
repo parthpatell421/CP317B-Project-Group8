@@ -3414,3 +3414,50 @@ strong, b,
     }
 
 }
+
+
+/* =====================================
+   MEMBERSHIP CANCELLATION POLICY
+===================================== */
+
+.booking-cancellation-policy {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+
+    padding: 12px;
+
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    background: var(--surface-muted);
+
+    margin-bottom: 10px;
+}
+
+.booking-cancellation-policy .booking-membership {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.booking-cancellation-policy small {
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.booking-cancellation-policy .standard {
+    color: var(--muted);
+}
+
+.booking-cancellation-policy .silver {
+    color: #8c98a5;
+}
+
+.booking-cancellation-policy .gold {
+    color: #c49a36;
+}
+
+.booking-cancellation-policy .platinum {
+    color: #8dbb36;
+}

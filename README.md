@@ -210,8 +210,18 @@ and 15% rental discounts. No real charges or automatic renewals occur.
 The first-rental welcome discount takes priority. Otherwise the membership
 discount or a better selected eligible coupon applies, never both. Membership
 pricing is saved when a reservation is created. Confirmed reservations can be
-cancelled through pickup day before handover. Standard customer cancellations retain a simulated CA$30 fee, capped at the saved rental total. Active paid members, unpaid holds and staff cancellations have no fee.
+cancelled through pickup day before handover. Standard customer cancellations retain a simulated CA$30 fee, capped at the saved rental total. Silver, Gold and Platinum members qualify for free
+cancellation with at least 120, 48 and 24 hours'
+notice respectively.
 
+Cancellation benefits are based on membership
+at booking. Deadlines are calculated from 9 AM
+Eastern Time on the scheduled pickup date.
+
+Late cancellations incur a simulated CA$30 fee,
+capped at the saved rental total.
+
+Unpaid holds and staff cancellations have no fee.
 ### Rental operations (local preview)
 - Admin: `/admin/overview`, `/admin/reservations`, `/admin/schedule`, `/admin/reviews`. Start a confirmed booking on its pickup day or later (before the scheduled return); record physical return, then complete. An overdue active rental blocks new reservations until returned. Service blocks are half-open date ranges and reject conflicting bookings.
 - Customer: My reservations provides date-change previews (five-minute confirmation window, original base and proportional discount), delivery requests (simulated $25 after approval), verified editable reviews after completion, and reservation details (no receipt downloads). Date changes retain the same vehicle and are unavailable with pending/approved delivery. Existing payment records remain intact; changes are logged as simulated adjustments.

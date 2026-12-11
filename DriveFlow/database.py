@@ -1,5 +1,6 @@
 
-from datetime import date
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 import secrets
 import sqlite3
 import os
@@ -775,15 +776,71 @@ def can_customer_cancel(reservation):
     )
 
 
+# ----------------------------------
+# MEMBERSHIP CANCELLATION POLICIES
+# ----------------------------------
+
 CANCELLATION_FEE_CENTS = 3000
 
+RENTAL_TIMEZONE = ZoneInfo("America/Toronto")
 
-def cancellation_fee(reservation, user):
-    """Standard customers pay up to CA$30; active paid members and holds are free."""
-    from loyalty import get_active_membership
-    if reservation['status'] != 'Confirmed' or get_active_membership(user) != 'Standard':
+PICKUP_TIME = time(9, 0)
+
+
+def get_pickup_datetime(reservation):
+
+    return datetime.combine(
+        date.fromisoformat(reservation["pickup_date"]),
+        PICKUP_TIME,
+        tzinfo=RENTAL_TIMEZONE
+    )
+
+
+def get_cancellation_deadline(reservation):
+
+    from loyalty import MEMBERSHIP_PLANS
+
+    tier = reservation["membership_tier"]
+
+    plan = MEMBERSHIP_PLANS.get(
+        tier,
+        MEMBERSHIP_PLANS["Standard"]
+    )
+
+    required_hours = plan["cancellation_hours"]
+
+    if required_hours is None:
+        return None
+
+    pickup = get_pickup_datetime(reservation)
+
+    return pickup.timestamp() - required_hours * 3600
+
+
+def cancellation_fee(reservation, user=None):
+
+    """Calculate the fee using the membership saved at booking."""
+
+    # Unpaid reservations remain free to cancel
+
+    if reservation["status"] != "Confirmed":
         return 0
-    return min(CANCELLATION_FEE_CENTS, max(0, reservation['total_cents']))
+
+    deadline = get_cancellation_deadline(reservation)
+
+    now = datetime.now(RENTAL_TIMEZONE).timestamp()
+
+    # Paid members can cancel for free before their deadline
+
+    if deadline is not None and now <= deadline:
+        return 0
+
+    # Standard and late cancellations incur a fee
+
+    return min(
+        CANCELLATION_FEE_CENTS,
+        max(0, reservation["total_cents"])
+    )
 
 
 def cancel_customer_reservation(token, user_id, expected_fee):

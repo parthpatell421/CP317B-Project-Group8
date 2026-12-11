@@ -65,16 +65,102 @@
 {%- endmacro %}
 
 {% macro cancel_booking(booking, source='account') -%}
+
 {% if can_customer_cancel(booking) %}
-{% set fee = cancellation_fee(booking) %}
-<form class="booking-cancel-form" method="post" action="{{ url_for('cancel_reservation', token=booking.access_token) }}" onsubmit="return confirm('Cancel this reservation? Simulated cancellation fee: {{ fee|cad }}. This cannot be undone.')">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="source" value="{{ source }}">
-  <input type="hidden" name="expected_fee" value="{{ fee }}">
-  <button class="button button-outline booking-cancel" type="submit">Cancel reservation</button>
-  <small class="cancel-fee-note">{% if fee %}{{ fee|cad }} simulated cancellation fee{% elif booking.status == 'Pending' %}Free to release unpaid hold{% else %}No cancellation fee{% endif %}</small>
-</form>
+
+    {% set fee = cancellation_fee(booking) %}
+
+    {% set tier = booking.membership_tier %}
+
+    {% set required_hours =
+        membership_plans[tier].cancellation_hours
+        if tier in membership_plans else none
+    %}
+
+    <form class="booking-cancel-form"
+          method="post"
+          action="{{ url_for(
+              'cancel_reservation',
+              token=booking.access_token
+          ) }}"
+          onsubmit="return confirm(
+              'Cancel this reservation? Simulated cancellation fee: {{ fee | cad }}. This cannot be undone.'
+          )">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <input type="hidden"
+               name="source"
+               value="{{ source }}">
+
+        <input type="hidden"
+               name="expected_fee"
+               value="{{ fee }}">
+
+        {% if booking.status == "Confirmed" %}
+
+            <div class="booking-cancellation-policy">
+
+                <span class="booking-membership {{ tier | lower }}">
+
+                    ◆ {{ tier }} Membership
+
+                </span>
+
+                {% if required_hours is not none %}
+
+                    <small class="muted">
+
+                        {{ required_hours }}-hour
+                        free cancellation policy
+
+                    </small>
+
+                {% else %}
+
+                    <small class="muted">
+
+                        Standard cancellation policy
+
+                    </small>
+
+                {% endif %}
+
+            </div>
+
+        {% endif %}
+
+        <button class="button button-outline booking-cancel"
+                type="submit">
+
+            Cancel reservation
+
+        </button>
+
+        <small class="cancel-fee-note">
+
+            {% if fee %}
+
+                {{ fee | cad }} simulated cancellation fee
+
+            {% elif booking.status == "Pending" %}
+
+                Free to release unpaid hold
+
+            {% else %}
+
+                No cancellation fee
+
+            {% endif %}
+
+        </small>
+
+    </form>
+
 {% endif %}
+
 {%- endmacro %}
 {% macro review_booking(booking) -%}
 {% if booking.status == 'Completed' %}

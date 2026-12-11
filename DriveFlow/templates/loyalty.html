@@ -115,7 +115,10 @@ DriveFlow | Loyalty
 
                 <li>
                     <span>✓</span>
-                    No cancellation fee before handover
+
+                    Free cancellation with at least
+                    {{ plan.cancellation_hours }}
+                    hours' notice
                 </li>
 
                 <li>
@@ -305,7 +308,23 @@ DriveFlow | Loyalty
         {% endif %}
 
         <p>
-            Confirmed rentals can be cancelled through pickup day before handover. Standard customers pay up to CA$30; active Silver, Gold and Platinum members cancel free.
+
+            Confirmed rentals can be cancelled through
+            pickup day before handover.
+
+            Silver members require 120 hours' notice,
+            Gold members require 48 hours' notice,
+            and Platinum members require 24 hours'
+            notice for free cancellation.
+
+            Standard members and late cancellations
+            incur a simulated CA$30 fee, capped at
+            the saved rental total.
+
+            Cancellation deadlines are calculated
+            from 9:00 AM Eastern Time on the
+            scheduled pickup date.
+
         </p>
 
         <p class="muted small">
@@ -318,7 +337,15 @@ DriveFlow | Loyalty
             Only the better eligible discount is applied
             when using an optional promotional coupon.
 
-            Membership status is checked at cancellation. Unpaid holds and staff cancellations have no fee.
+            Cancellation benefits are based on the
+            membership recorded when the reservation
+            was created.
+
+            Unpaid holds and staff cancellations
+            have no fee.
+
+            Approved delivery fees are waived
+            when a reservation is cancelled.
 
             No real money is transferred.
 

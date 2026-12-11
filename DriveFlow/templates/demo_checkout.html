@@ -133,6 +133,6 @@
       <p class="small muted center">Your booking is confirmed only after a successful simulation. Base rental only.</p>
     </aside>
   </form>
-  <form class="release-form" method="post" action="{{ url_for('release_reservation', token=reservation.access_token) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">{{ icon('back') }} Release hold &amp; change dates</button><span class="muted small">This cancels only the pending reservation, at no charge. Confirmed customer cancellations cost up to CA$30 unless you have an active paid membership.</span></form>
+  <form class="release-form" method="post" action="{{ url_for('release_reservation', token=reservation.access_token) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-outline" type="submit">{{ icon('back') }} Release hold &amp; change dates</button><span class="muted small">This cancels only the pending reservation, at no charge. Confirmed customer cancellations cost up to CA$30 unless the cancellation deadline associated with the membership recorded at booking has been met.</span></form>
 </main>
 {% endblock %}
