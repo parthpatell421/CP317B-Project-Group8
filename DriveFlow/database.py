@@ -115,47 +115,6 @@ def initialize_database():
                 NOT NULL DEFAULT ''
             """)
 
-
-        # Loyalty membership migrations
-
-        if "membership_tier" not in user_columns:
-            conn.execute("""
-                ALTER TABLE users
-                ADD COLUMN membership_tier TEXT
-                NOT NULL DEFAULT 'Standard'
-                CHECK(membership_tier IN (
-                    'Standard', 'Silver', 'Gold', 'Platinum'
-                ))
-            """)
-
-        if "membership_expiry" not in user_columns:
-            conn.execute("""
-                ALTER TABLE users
-                ADD COLUMN membership_expiry TEXT
-            """)
-
-        # Membership payment history
-
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS membership_payments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                previous_tier TEXT NOT NULL,
-                membership_tier TEXT NOT NULL,
-                amount_cents INTEGER NOT NULL
-                    CHECK(amount_cents >= 0),
-                payment_token TEXT NOT NULL UNIQUE,
-                outcome TEXT NOT NULL
-                    CHECK(outcome IN ('Success', 'Failed')),
-                membership_expiry TEXT,
-                created_at TEXT NOT NULL
-                    DEFAULT CURRENT_TIMESTAMP,
-
-                FOREIGN KEY (user_id)
-                    REFERENCES users(id)
-            )
-        """)
-
         
         conn.execute("""
             CREATE TABLE IF NOT EXISTS staff_offers (
