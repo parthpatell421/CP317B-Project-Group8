@@ -134,6 +134,28 @@ def initialize_database():
                 ADD COLUMN membership_expiry TEXT
             """)
 
+        # Membership payment history
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS membership_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                previous_tier TEXT NOT NULL,
+                membership_tier TEXT NOT NULL,
+                amount_cents INTEGER NOT NULL
+                    CHECK(amount_cents >= 0),
+                payment_token TEXT NOT NULL UNIQUE,
+                outcome TEXT NOT NULL
+                    CHECK(outcome IN ('Success', 'Failed')),
+                membership_expiry TEXT,
+                created_at TEXT NOT NULL
+                    DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY (user_id)
+                    REFERENCES users(id)
+            )
+        """)
+
         
         conn.execute("""
             CREATE TABLE IF NOT EXISTS staff_offers (

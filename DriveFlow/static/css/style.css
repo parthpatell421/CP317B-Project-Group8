@@ -2871,3 +2871,108 @@ strong, b,
     }
 
 }
+
+/* =====================================
+   MEMBERSHIP CHECKOUT AND MANAGEMENT
+===================================== */
+
+.membership-checkout-page {
+    padding-bottom: 50px;
+}
+
+.membership-checkout-benefits {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0;
+}
+
+.membership-checkout-benefits li {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.membership-checkout-benefits li:last-child {
+    border-bottom: none;
+}
+
+.membership-back {
+    margin-top: 10px;
+}
+
+.membership-result-summary {
+    width: 100%;
+    text-align: left;
+    padding: 25px;
+    margin: 25px 0;
+
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.membership-result-summary h2 {
+    margin-bottom: 20px;
+}
+
+
+/* Cancel membership */
+
+.membership-cancel-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+
+    padding: 25px;
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.membership-cancel-panel h2 {
+    margin-bottom: 10px;
+}
+
+.membership-cancel-panel p {
+    max-width: 650px;
+}
+
+.membership-cancel-button {
+    padding: 13px 20px;
+
+    border: 1px solid var(--bad, #c64c4c);
+    border-radius: 9px;
+
+    background: transparent;
+    color: var(--bad, #c64c4c);
+
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    transition: background 0.2s ease;
+}
+
+.membership-cancel-button:hover {
+    background: rgba(200, 60, 60, 0.12);
+}
+
+.loyalty-current-tier {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+
+    .membership-cancel-panel form {
+        width: 100%;
+    }
+
+    .membership-cancel-button {
+        width: 100%;
+    }
+
+    .membership-result-summary {
+        padding: 18px;
+    }
+
+}

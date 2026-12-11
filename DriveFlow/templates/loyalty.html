@@ -32,6 +32,16 @@ DriveFlow | Loyalty
 
                 Your membership:
                 <strong>{{ active_membership }}</strong>
+                {% if active_membership != "Standard" %}
+
+                    <span>
+
+                        · Expires
+                        {{ current_user.membership_expiry | date_label }}
+
+                    </span>
+
+                {% endif %}
 
             </div>
 
@@ -123,32 +133,47 @@ DriveFlow | Loyalty
             </ul>
 
             {% if current_user
-                  and current_user.role == 'customer' %}
+                and current_user.role == 'customer' %}
 
                 {% if active_membership == tier %}
 
-                    <button class="loyalty-choose"
-                            disabled>
+                    <button class="loyalty-choose" disabled>
 
-                        Current membership
+                        ✓ Current membership
 
                     </button>
 
                 {% else %}
 
-                    <button class="loyalty-choose"
-                            disabled>
+                    <a class="loyalty-choose"
+                    href="{{ url_for(
+                        'loyalty.checkout',
+                        tier=tier
+                    ) }}">
 
-                        Choose {{ tier }} — coming soon
+                        {% if active_membership == "Standard" %}
 
-                    </button>
+                            Choose {{ tier }}
+
+                        {% elif plan.price_cents >
+                            membership_plans[active_membership].price_cents %}
+
+                            Upgrade to {{ tier }}
+
+                        {% else %}
+
+                            Downgrade to {{ tier }}
+
+                        {% endif %}
+
+                    </a>
 
                 {% endif %}
 
             {% elif not current_user %}
 
                 <a class="loyalty-choose"
-                   href="{{ url_for('auth.login') }}">
+                href="{{ url_for('auth.login') }}">
 
                     Sign in to join
 
@@ -157,7 +182,9 @@ DriveFlow | Loyalty
             {% else %}
 
                 <button class="loyalty-choose" disabled>
+
                     Customer memberships only
+
                 </button>
 
             {% endif %}
@@ -195,6 +222,55 @@ DriveFlow | Loyalty
     </section>
 
 
+    <!-- CANCEL ACTIVE MEMBERSHIP -->
+
+    {% if current_user
+        and current_user.role == "customer"
+        and active_membership != "Standard" %}
+
+        <section class="panel membership-cancel-panel">
+
+            <div>
+
+                <h2>Manage your membership</h2>
+
+                <p class="muted">
+
+                    Cancelling will immediately return your
+                    account to Standard membership.
+
+                    No membership refund will be issued.
+
+                </p>
+
+            </div>
+
+            <form method="post"
+                action="{{ url_for(
+                    'loyalty.cancel_membership'
+                ) }}"
+                onsubmit="return confirm(
+                    'Cancel your membership and return to Standard?'
+                );">
+
+                <input type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}">
+
+                <button type="submit"
+                        class="membership-cancel-button">
+
+                    Cancel membership
+
+                </button>
+
+            </form>
+
+        </section>
+
+    {% endif %}
+
+
     <!-- MEMBERSHIP CONDITIONS -->
 
     <section class="panel padded loyalty-conditions">
@@ -218,8 +294,10 @@ DriveFlow | Loyalty
 
         <p class="muted small">
 
-            Membership purchases, rental discounts and
-            cancellation benefits are coming soon.
+            Membership purchases are simulated.
+
+            Rental discounts, savings tracking and
+            reservation cancellation benefits are coming soon.
 
             No real money is transferred.
 

@@ -26,9 +26,21 @@ import database
 
 auth = Blueprint("auth", __name__)
 CUSTOMER_ROUTES = {
-    "reserve_car", "reservation_success", "demo_checkout",
-    "submit_demo_payment", "demo_payment_result", "auth.my_reservations",
-    "car_details", "release_reservation", "my_coupons", "select_coupon", "auth.edit_profile",
+    "reserve_car",
+    "reservation_success",
+    "demo_checkout",
+    "submit_demo_payment",
+    "demo_payment_result",
+    "auth.my_reservations",
+    "car_details",
+    "release_reservation",
+    "my_coupons",
+    "select_coupon",
+    "auth.edit_profile",
+    "loyalty.checkout",
+    "loyalty.submit_payment",
+    "loyalty.payment_result",
+    "loyalty.cancel_membership",
 }
 
 
