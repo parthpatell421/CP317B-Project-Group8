@@ -871,3 +871,97 @@ def recent_price_history():
         return conn.execute("""SELECT price_history.*, cars.make, cars.model
             FROM price_history JOIN cars ON cars.id = price_history.car_id
             ORDER BY price_history.id DESC LIMIT 30""").fetchall()
+
+
+# ----------------------------------
+# CUSTOMER SAVINGS DASHBOARD
+# ----------------------------------
+
+def get_customer_savings(user_id):
+
+    with get_connection() as conn:
+
+        result = conn.execute("""
+            WITH paid_reservations AS (
+
+                SELECT
+                    r.id,
+                    r.discount_cents,
+                    r.discount_source,
+                    DATE(
+                        MIN(p.created_at),
+                        'localtime'
+                    ) AS payment_date
+
+                FROM reservations r
+
+                JOIN simulated_payments p
+                    ON p.reservation_id = r.id
+
+                WHERE r.user_id = ?
+
+                    AND r.status IN (
+                        'Confirmed',
+                        'Active',
+                        'Returned',
+                        'Completed'
+                    )
+
+                    AND p.outcome = 'Success'
+
+                GROUP BY r.id
+
+            )
+
+            SELECT
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN strftime('%Y-%m', payment_date)
+                            = strftime('%Y-%m', 'now', 'localtime')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS monthly_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN strftime('%Y', payment_date)
+                            = strftime('%Y', 'now', 'localtime')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS yearly_savings,
+
+                COALESCE(
+                    SUM(discount_cents), 0
+                ) AS lifetime_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN discount_source = 'Membership'
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS membership_savings,
+
+                COALESCE(SUM(
+                    CASE
+                        WHEN discount_source IN ('Welcome', 'Coupon')
+                        THEN discount_cents
+                        ELSE 0
+                    END
+                ), 0) AS promotional_savings,
+
+                COUNT(
+                    CASE
+                        WHEN discount_cents > 0
+                        THEN 1
+                    END
+                ) AS discounted_rentals
+
+            FROM paid_reservations
+
+        """, (user_id,)).fetchone()
+
+        return dict(result)

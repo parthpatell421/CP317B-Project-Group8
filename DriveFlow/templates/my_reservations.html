@@ -178,6 +178,231 @@
 
 </section>
 
+
+<!-- CUSTOMER SAVINGS DASHBOARD -->
+
+<section class="customer-savings">
+
+    <div class="section-title">
+
+        <h2>My savings</h2>
+
+        <span class="muted small">
+
+            {{ savings.discounted_rentals }}
+            discounted rental{{ 's' if savings.discounted_rentals != 1 else '' }}
+
+        </span>
+
+    </div>
+
+    <p class="muted">
+
+        See how much you've saved on your journeys.
+
+    </p>
+
+
+    <!-- SAVINGS CARDS -->
+
+    <div class="savings-grid">
+
+        <article class="panel savings-card">
+
+            <div class="savings-icon">
+
+                {{ icon('calendar', 24) }}
+
+            </div>
+
+            <p class="savings-label">
+
+                This month
+
+            </p>
+
+            <strong class="savings-amount">
+
+                {{ savings.monthly_savings | cad }}
+
+            </strong>
+
+            <p class="small muted">
+
+                {{ current_month }}
+
+            </p>
+
+        </article>
+
+
+        <article class="panel savings-card">
+
+            <div class="savings-icon">
+
+                {{ icon('calendar', 24) }}
+
+            </div>
+
+            <p class="savings-label">
+
+                This year
+
+            </p>
+
+            <strong class="savings-amount">
+
+                {{ savings.yearly_savings | cad }}
+
+            </strong>
+
+            <p class="small muted">
+
+                {{ current_year }}
+
+            </p>
+
+        </article>
+
+
+        <article class="panel savings-card lifetime-card">
+
+            <div class="savings-icon">
+
+                {{ icon('check', 24) }}
+
+            </div>
+
+            <p class="savings-label">
+
+                All time
+
+            </p>
+
+            <strong class="savings-amount">
+
+                {{ savings.lifetime_savings | cad }}
+
+            </strong>
+
+            <p class="small muted">
+
+                Since joining DriveFlow
+
+            </p>
+
+        </article>
+
+    </div>
+
+
+    <!-- LIFETIME SAVINGS BREAKDOWN -->
+
+    <section class="panel savings-breakdown">
+
+        <h3>Lifetime savings breakdown</h3>
+
+        <p class="muted small">
+
+            Discover where your rental savings come from.
+
+        </p>
+
+        {% set total = savings.lifetime_savings %}
+
+        {% set membership_percentage =
+            (savings.membership_savings / total * 100)
+            if total > 0 else 0
+        %}
+
+        {% set promotional_percentage =
+            (savings.promotional_savings / total * 100)
+            if total > 0 else 0
+        %}
+
+
+        <!-- MEMBERSHIP SAVINGS -->
+
+        <div class="savings-breakdown-item">
+
+            <div class="savings-breakdown-heading">
+
+                <span>Membership discounts</span>
+
+                <strong>
+
+                    {{ savings.membership_savings | cad }}
+
+                </strong>
+
+            </div>
+
+            <div class="savings-progress">
+
+                <div class="savings-progress-fill membership-fill"
+                     style="width: {{ membership_percentage }}%">
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- PROMOTIONAL SAVINGS -->
+
+        <div class="savings-breakdown-item">
+
+            <div class="savings-breakdown-heading">
+
+                <span>Promotional discounts</span>
+
+                <strong>
+
+                    {{ savings.promotional_savings | cad }}
+
+                </strong>
+
+            </div>
+
+            <div class="savings-progress">
+
+                <div class="savings-progress-fill promotion-fill"
+                     style="width: {{ promotional_percentage }}%">
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="savings-breakdown-total">
+
+            <span>Total lifetime savings</span>
+
+            <strong>
+
+                {{ savings.lifetime_savings | cad }}
+
+            </strong>
+
+        </div>
+
+        <p class="muted small">
+
+            Savings include successfully paid,
+            non-cancelled rentals.
+
+            Membership fees are not deducted.
+
+        </p>
+
+    </section>
+
+</section>
+
+
   <div class="section-title"><h2>My reservations</h2><span class="muted">{{ reservations|length }} bookings</span></div>
   <div class="booking-list">
     {% for booking in reservations %}<article class="panel booking-row">{{ photo(booking) }}<div><span class="muted small">#{{ booking.id }}</span><h3>{{ booking.make }} {{ booking.model }}</h3><p class="muted">{{ booking.pickup_date|date_label }} → {{ booking.return_date|date_label }}
