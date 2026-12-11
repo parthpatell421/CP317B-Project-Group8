@@ -26,9 +26,21 @@ import database
 
 auth = Blueprint("auth", __name__)
 CUSTOMER_ROUTES = {
-    "reserve_car", "reservation_success", "demo_checkout",
-    "submit_demo_payment", "demo_payment_result", "auth.my_reservations",
-    "car_details", "release_reservation", "my_coupons", "select_coupon", "auth.edit_profile",
+    "reserve_car",
+    "reservation_success",
+    "demo_checkout",
+    "submit_demo_payment",
+    "demo_payment_result",
+    "auth.my_reservations",
+    "car_details",
+    "release_reservation",
+    "my_coupons",
+    "select_coupon",
+    "auth.edit_profile",
+    "loyalty.checkout",
+    "loyalty.submit_payment",
+    "loyalty.payment_result",
+    "loyalty.cancel_membership",
 }
 
 
@@ -204,7 +216,12 @@ def init_auth(app):
         if session.get("user_id") is not None:
             with database.get_connection() as conn:
                 g.user = conn.execute(
-                    "SELECT id, name, email, role, phone_number FROM users WHERE id = ? AND active = 1",
+                    """
+                    SELECT id, name, email, role, phone_number,
+                        membership_tier, membership_expiry
+                    FROM users
+                    WHERE id = ? AND active = 1
+                    """,
                     (session["user_id"],),
                 ).fetchone()
             if g.user is None:
