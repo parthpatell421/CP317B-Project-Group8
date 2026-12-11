@@ -3150,3 +3150,11 @@ strong, b,
 .market-main .notice.error { display: block; margin: 0; }
 .market-main .notice.error p { margin: 6px 0 0; }
 @media (max-width: 560px) { .market-table { min-width: 520px; } }
+
+/* Market Intelligence: consistent form controls and manual correction */
+.market-search select, .market-reference-form select { min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-small); background-color: var(--surface); color: var(--heading); font: inherit; }
+.market-full-field { grid-column: 1 / -1; }
+.market-full-field textarea { width: 100%; min-height: 70px; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-small); background: var(--surface); color: var(--heading); font: inherit; }
+.market-manual-confirm { display: grid; gap: 12px; }
+.market-confirm-label { display: flex; align-items: center; gap: 8px; }
+.market-confirm-label input { width: 18px; height: 18px; }

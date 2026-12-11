@@ -42,7 +42,7 @@ from price_import import (
 )
 from database import apply_rate_import, recent_price_history
 from promotion import automatic_discount, checkout_offers
-from pricing_policy import MAX_OFFER_PERCENT, safe_market_rate
+from pricing_policy import MAX_OFFER_PERCENT, safe_market_rate, validate_manual_rate, MIN_DAILY_CENTS, MAX_MANUAL_DAILY_CENTS
 from auth import init_auth, owned_reservation
 from smartmatch import smartmatch
 from loyalty import loyalty, get_active_membership, MEMBERSHIP_PLANS
@@ -406,6 +406,40 @@ def admin_prices():
     if request.method == "POST":
         try:
             action = request.form.get("action")
+            if action == "preview_manual":
+                session.pop("price_preview", None)
+                car = get_car(request.form.get("manual_car_id", type=int))
+                if car is None:
+                    raise ValueError("Choose a DriveFlow vehicle.")
+                reason = request.form.get("reason", "").strip()
+                try:
+                    rate = Decimal(request.form.get("manual_rate", ""))
+                except InvalidOperation:
+                    raise ValueError("Enter a valid CAD daily rate.")
+                if (not rate.is_finite() or rate < Decimal(MIN_DAILY_CENTS)/100
+                        or rate > Decimal(MAX_MANUAL_DAILY_CENTS)/100
+                        or rate.as_tuple().exponent < -2):
+                    raise ValueError("Enter a daily rate of CA$25–CA$2,000 with at most two decimal places.")
+                new = int(rate * 100)
+                old = car["daily_price_cents"]
+                validate_manual_rate(old, new, reason)
+                token = token_urlsafe(16)
+                change = {"id": car["id"], "old": old, "new": new, "reason": reason}
+                session["price_preview"] = {"source": "manual", "expires": time() + 300,
+                    "token": token, "admin_id": g.user["id"], "changes": [change]}
+                return render_template("admin_prices.html", manual_preview=change,
+                    manual_vehicle=car, manual_token=token, live_cars=get_all_cars())
+            if action == "apply_manual":
+                saved = session.get("price_preview")
+                if (not saved or saved.get("source") != "manual" or saved.get("expires", 0) < time()
+                        or saved.get("admin_id") != g.user["id"]
+                        or request.form.get("preview_token") != saved.get("token")):
+                    raise ValueError("Manual correction preview expired or is out of date. Preview it again.")
+                if request.form.get("confirm_manual") != "yes":
+                    raise ValueError("Confirm the manual rate correction before applying it.")
+                session.pop("price_preview", None)
+                apply_rate_import(saved["changes"], source="manual", admin_id=g.user["id"])
+                return redirect(url_for("admin_prices", updated=1))
             if action in ("apply", "apply_live"):
                 saved = session.get("price_preview")
                 source = "reefapi" if action == "apply_live" else "rent_trip"

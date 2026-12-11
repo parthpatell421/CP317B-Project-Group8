@@ -12,7 +12,7 @@ from promotion import (
     calculate_best_discount
 )
 
-from pricing_policy import validate_rate_change, MAX_OFFER_PERCENT
+from pricing_policy import validate_rate_change, validate_manual_rate, MAX_OFFER_PERCENT
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = Path(os.environ.get(
@@ -233,8 +233,11 @@ def initialize_database():
             id INTEGER PRIMARY KEY, car_id INTEGER NOT NULL REFERENCES cars(id),
             old_cents INTEGER NOT NULL, new_cents INTEGER NOT NULL,
             source TEXT NOT NULL, admin_id INTEGER REFERENCES users(id),
-            changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            reason TEXT NOT NULL DEFAULT ''
         )""")
+        if "reason" not in {row["name"] for row in conn.execute("PRAGMA table_info(price_history)")}:
+            conn.execute("ALTER TABLE price_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
 
         # Insert sample vehicles once
         count = conn.execute(
@@ -812,15 +815,21 @@ def apply_rate_import(changes, source="market", admin_id=None):
         conn.execute("BEGIN IMMEDIATE")
         # If a rate changed since the preview, roll back the whole batch.
         for change in changes:
-            validate_rate_change(change["old"], change["new"])
+            reason = change.get("reason", "")
+            if source == "manual":
+                if admin_id is None:
+                    raise ValueError("Administrator approval required.")
+                validate_manual_rate(change["old"], change["new"], reason)
+            else:
+                validate_rate_change(change["old"], change["new"])
             updated = conn.execute("""
                 UPDATE cars SET daily_price_cents = ?
                 WHERE id = ? AND daily_price_cents = ?
             """, (change["new"], change["id"], change["old"]))
             if updated.rowcount != 1:
                 raise ValueError("Vehicle rates changed after the preview. Preview the prices again.")
-            conn.execute("INSERT INTO price_history (car_id, old_cents, new_cents, source, admin_id) VALUES (?, ?, ?, ?, ?)",
-                         (change["id"], change["old"], change["new"], source, admin_id))
+            conn.execute("INSERT INTO price_history (car_id, old_cents, new_cents, source, admin_id, reason) VALUES (?, ?, ?, ?, ?, ?)",
+                         (change["id"], change["old"], change["new"], source, admin_id, reason))
 
 
 def recent_price_history():
