@@ -49,14 +49,35 @@
 {% macro admin_nav() -%}
 <nav class="admin-nav panel" aria-label="Management"><p class="eyebrow">Management</p>
 {% set sections = [
+  ('ops.overview', ('ops.overview',), 'grid', 'Overview'),
+  ('ops.schedule', ('ops.schedule','ops.specs'), 'calendar', 'Fleet schedule'),
   ('admin', ('admin', 'admin_edit_car'), 'car', 'Fleet inventory'),
   ('admin_reservations', ('admin_reservations',), 'calendar', 'Reservations'),
   ('admin_prices', ('admin_prices',), 'pricing', 'Market Intelligence'),
-  ('admin_offers', ('admin_offers',), 'coupon', 'Coupons')
+  ('admin_offers', ('admin_offers',), 'coupon', 'Coupons'),
+  ('ops.moderate_reviews', ('ops.moderate_reviews',), 'star', 'Reviews')
 ] %}
 {% for endpoint, active_endpoints, symbol, label in sections %}
 <a href="{{ url_for(endpoint) }}"{% if request.endpoint in active_endpoints %} class="active"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}{% endif %}>{{ icon(symbol) }} {{ label }}</a>
 {% endfor %}
 <a href="{{ url_for('home') }}">{{ icon('back') }} Customer website</a>
 </nav>
+{%- endmacro %}
+
+{% macro cancel_booking(booking, source='account') -%}
+{% if can_customer_cancel(booking) %}
+{% set fee = cancellation_fee(booking) %}
+<form class="booking-cancel-form" method="post" action="{{ url_for('cancel_reservation', token=booking.access_token) }}" onsubmit="return confirm('Cancel this reservation? Simulated cancellation fee: {{ fee|cad }}. This cannot be undone.')">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="source" value="{{ source }}">
+  <input type="hidden" name="expected_fee" value="{{ fee }}">
+  <button class="button button-outline booking-cancel" type="submit">Cancel reservation</button>
+  <small class="cancel-fee-note">{% if fee %}{{ fee|cad }} simulated cancellation fee{% elif booking.status == 'Pending' %}Free to release unpaid hold{% else %}No cancellation fee{% endif %}</small>
+</form>
+{% endif %}
+{%- endmacro %}
+{% macro review_booking(booking) -%}
+{% if booking.status == 'Completed' %}
+<a class="button button-outline" href="{{ url_for('ops.review', token=booking.access_token) }}">{{ icon('star',16) }} {{ 'Edit review' if booking.review_id else 'Leave a review' }}</a>
+{% endif %}
 {%- endmacro %}

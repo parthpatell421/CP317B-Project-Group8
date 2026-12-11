@@ -239,6 +239,9 @@ def initialize_database():
         if "reason" not in {row["name"] for row in conn.execute("PRAGMA table_info(price_history)")}:
             conn.execute("ALTER TABLE price_history ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
 
+        from operations import migrate
+        migrate(conn)
+
         # Insert sample vehicles once
         count = conn.execute(
             "SELECT COUNT(*) FROM cars"
@@ -327,7 +330,7 @@ def get_car_reviews(car_id):
     with get_connection() as conn:
         return conn.execute("""
             SELECT * FROM reviews
-            WHERE car_id = ?
+            WHERE car_id = ? AND hidden=0
             ORDER BY id DESC
         """, (car_id,)).fetchall()
         
@@ -385,19 +388,8 @@ def create_reservation(
         if car is None or not car["available"]:
             raise ValueError("This vehicle is unavailable.")
 
-        # Find conflicting reservations
-        conflict = conn.execute("""
-            SELECT id FROM reservations
-            WHERE car_id = ?
-              AND status IN ('Pending', 'Confirmed')
-              AND pickup_date < ?
-              AND return_date > ?
-            LIMIT 1
-        """, (
-            car_id,
-            return_date,
-            pickup_date
-        )).fetchone()
+        from operations import conflict as rental_conflict
+        conflict = rental_conflict(conn, car_id, pickup_date, return_date)
 
         if conflict:
             raise ValueError(
@@ -762,16 +754,58 @@ def release_pending(token, user_id):
         return result.rowcount == 1
 
 
-def cancel_confirmed(token, user_id):
-    """Cancel a future confirmed rental without deleting its payment history."""
+def customer_reservations(user_id, *, home=False):
+    """Return only this customer's reservations, with review state."""
+    order = "CASE WHEN r.status IN ('Active','Pending','Confirmed','Returned') THEN 0 WHEN r.status='Completed' AND v.id IS NULL THEN 1 ELSE 2 END, r.id DESC" if home else "r.id DESC"
+    limit = " LIMIT 4" if home else ""
+    with get_connection() as conn:
+        expire_pending(conn)
+        return conn.execute("""
+            SELECT r.*, c.make, c.model, c.category, c.seats,
+                   v.id AS review_id
+            FROM reservations r JOIN cars c ON c.id=r.car_id
+            LEFT JOIN reviews v ON v.reservation_id=r.id
+            WHERE r.user_id=? ORDER BY """ + order + limit, (user_id,)).fetchall()
+
+
+def can_customer_cancel(reservation):
+    return reservation['status'] == 'Pending' or (
+        reservation['status'] == 'Confirmed' and
+        reservation['pickup_date'] >= date.today().isoformat()
+    )
+
+
+CANCELLATION_FEE_CENTS = 3000
+
+
+def cancellation_fee(reservation, user):
+    """Standard customers pay up to CA$30; active paid members and holds are free."""
+    from loyalty import get_active_membership
+    if reservation['status'] != 'Confirmed' or get_active_membership(user) != 'Standard':
+        return 0
+    return min(CANCELLATION_FEE_CENTS, max(0, reservation['total_cents']))
+
+
+def cancel_customer_reservation(token, user_id, expected_fee):
+    """Release an unpaid hold or cancel a confirmed rental before handover."""
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
-        result = conn.execute("""
-            UPDATE reservations SET status = 'Cancelled'
-            WHERE access_token = ? AND user_id = ?
-              AND status = 'Confirmed' AND pickup_date > ?
-        """, (token, user_id, date.today().isoformat()))
-        return result.rowcount == 1
+        expire_pending(conn)
+        row = conn.execute("SELECT * FROM reservations WHERE access_token=? AND user_id=?", (token,user_id)).fetchone()
+        if not row or not can_customer_cancel(row):
+            return None
+        user = conn.execute('SELECT * FROM users WHERE id=?', (user_id,)).fetchone()
+        fee = cancellation_fee(row, user)
+        if expected_fee != str(fee):
+            raise ValueError('Cancellation fee changed or was not confirmed. Open your reservation again to review the current fee.')
+        refund = row['total_cents'] - fee if row['status'] == 'Confirmed' else None
+        conn.execute("""UPDATE reservations SET status='Cancelled',
+            delivery_status=CASE WHEN delivery_status IN ('Requested','Approved') THEN 'Cancelled' ELSE delivery_status END,
+            delivery_fee_cents=0, cancellation_fee_cents=?, cancellation_refund_cents=? WHERE id=?""",
+            (fee, refund, row['id']))
+        conn.execute("INSERT INTO rental_events(reservation_id,actor_id,action,detail,adjustment_cents) VALUES(?,?,?,?,?)",
+                     (row['id'],user_id,'cancel',f'Customer cancellation; simulated fee {fee} cents; rental refund {refund or 0} cents; delivery waived',-(refund or 0) - row['delivery_fee_cents']))
+        return fee
 
 
 def get_catalogue_vehicles(start=None, end=None):
@@ -782,15 +816,15 @@ def get_catalogue_vehicles(start=None, end=None):
             SELECT cars.*, COALESCE(rr.review_count, 0) AS review_count,
                    rr.rating_avg, EXISTS (
                        SELECT 1 FROM reservations r
-                       WHERE r.car_id = cars.id AND r.status IN ('Pending', 'Confirmed')
-                       AND r.pickup_date < ? AND r.return_date > ?
-                   ) AS date_conflict
+                       WHERE r.car_id = cars.id AND ((r.status IN ('Pending', 'Confirmed','Active')
+                       AND r.pickup_date < ? AND r.return_date > ?) OR (r.status='Active' AND r.return_date <= ?))
+                   ) OR EXISTS (SELECT 1 FROM fleet_blocks b WHERE b.car_id=cars.id AND b.start_date < ? AND b.end_date > ?) AS date_conflict
             FROM cars LEFT JOIN (
                 SELECT car_id, COUNT(*) AS review_count, AVG(rating) AS rating_avg
-                FROM reviews GROUP BY car_id
+                FROM reviews WHERE hidden=0 GROUP BY car_id
             ) rr ON rr.car_id = cars.id
             ORDER BY cars.id
-        """, (end, start)).fetchall()
+        """, (end, start, date.today().isoformat(), end, start)).fetchall()
 
 
 def list_staff_offers():

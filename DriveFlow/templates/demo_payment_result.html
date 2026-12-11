@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from '_components.html' import icon,photo,steps,badge with context %}
+{% from '_components.html' import icon,photo,steps,badge,cancel_booking with context %}
 {% block title %}DriveFlow | Reservation status{% endblock %}
 {% block content %}
 <main class="container result-page">
-  {{ steps(3 if reservation.status == 'Confirmed' else 2) }}
+  {{ steps(3 if reservation.status in ['Confirmed','Active','Returned','Completed'] else 2) }}
   <section class="panel confirmation-card">
     {% if reservation.status == 'Confirmed' %}<div class="result-symbol success">{{ icon('check',50) }}</div><p class="eyebrow">RESERVATION CONFIRMED</p><h1>You're all set, {{ first_name }}!</h1><p>Your simulated payment was successful. Your demo reservation is confirmed.</p>
+    {% elif reservation.status in ['Active','Returned','Completed'] %}<div class="result-symbol success">{{ icon('check',50) }}</div><h1>{{ {'Active':'Your rental is in progress.','Returned':'Vehicle returned.','Completed':'Rental completed.'}[reservation.status] }}</h1><p>View your saved rental information below.</p>
     {% elif reservation.status == 'Expired' %}<div class="result-symbol warn">{{ icon('clock',50) }}</div><h1>Your reservation hold expired.</h1><p>Search for new dates or choose an available vehicle.</p>
     {% elif reservation.status == 'Cancelled' %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>Your reservation was cancelled.</h1><p>This booking is no longer active. No real money has been transferred.</p>
     {% else %}<div class="result-symbol warn">{{ icon('alert',50) }}</div><h1>{{ 'Your payment was declined.' if payment and payment.outcome == 'Failed' else 'Your payment is pending.' }}</h1><p>Your reservation hasn't been confirmed yet. Retry the simulated payment without creating a new booking.</p>{% endif %}
@@ -62,9 +63,14 @@
 
       {% endif %}
 
+      <dt>Approved delivery fee</dt><dd>{{ reservation.delivery_fee_cents|cad }}</dd>
       <dt>Total</dt>
 
-      <dd>{{ reservation.total_cents | cad }}</dd>
+      <dd>{{ (reservation.total_cents+reservation.delivery_fee_cents) | cad }}</dd>
+      {% if reservation.status == 'Cancelled' and reservation.cancellation_refund_cents is not none %}
+      <dt>Cancellation fee (simulated)</dt><dd>{{ reservation.cancellation_fee_cents|cad }}</dd>
+      <dt>Rental refund (simulated)</dt><dd>{{ reservation.cancellation_refund_cents|cad }}</dd>
+      {% endif %}
 
 
     </dl>
@@ -120,6 +126,8 @@
 
     <div class="button-row">
       {% if reservation.status == 'Pending' %}<a class="button button-primary" href="{{ url_for('demo_checkout', token=reservation.access_token) }}">Try again {{ icon('arrow') }}</a>{% else %}<a class="button button-primary" href="{{ url_for('auth.my_reservations') }}">My reservations {{ icon('arrow') }}</a>{% endif %}
+      {{ cancel_booking(reservation) }}
+      {% if reservation.status == 'Completed' %}<a class="button button-outline" href="{{ url_for('ops.review', token=reservation.access_token) }}">{{ icon('star',16) }} Leave or edit review</a>{% endif %}
       <a class="button button-outline" href="{{ url_for('cars') }}">Browse vehicles</a>
     </div><p class="muted small">Simulated payment only — no real money transferred.</p>
   </section>

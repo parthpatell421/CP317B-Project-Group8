@@ -13,7 +13,7 @@ from flask import (
     redirect,
     url_for,
     abort,
-    g, session, flash
+    g, session, flash, make_response
 )
 
 
@@ -30,7 +30,7 @@ from database import (
     update_car_availability,
     simulate_payment,
     get_catalogue_vehicles,
-    release_pending, cancel_confirmed,
+    release_pending, cancel_customer_reservation, customer_reservations, can_customer_cancel, cancellation_fee,
     get_latest_simulated_payment
 )
 
@@ -54,6 +54,8 @@ initialize_database()
 init_auth(app)
 app.register_blueprint(smartmatch)
 app.register_blueprint(loyalty)
+from ops_routes import ops
+app.register_blueprint(ops)
 
 
 @app.template_filter("cad")
@@ -70,6 +72,7 @@ def presentation_context():
     name = user["name"].strip() if user else ""
     return dict(today=date.today().isoformat(), first_name=name.split()[0] if name else "",
                 initials="".join(part[0].upper() for part in name.split()[:2]),
+                can_customer_cancel=can_customer_cancel, cancellation_fee=lambda booking: cancellation_fee(booking, user),
                 vehicle_image=vehicle_image, categories=CATEGORIES, welcome_offer=welcome_offer,
                 rental_savings=lambda base: automatic_discount(base, wallet, membership_percent),
                 automatic_discount_label="Welcome discount" if wallet and wallet["welcome"] else "Membership discount", max_offer_percent=MAX_OFFER_PERCENT, rent_trip_locations=RENT_TRIP_LOCATIONS,
@@ -96,7 +99,11 @@ def health():
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    bookings = customer_reservations(g.user["id"], home=True) if g.user and g.user["role"] == "customer" else []
+    response = make_response(render_template("index.html", home_bookings=bookings))
+    if g.user:
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.route("/cars")
@@ -212,9 +219,15 @@ def reservation_success(token):
 @app.post("/reservation/<token>/cancel")
 def cancel_reservation(token):
     owned_reservation(token)
-    if not cancel_confirmed(token, g.user["id"]):
-        abort(400, "Only confirmed rentals before their pickup day can be cancelled.")
-    flash("Your reservation was cancelled. No real payment was processed.")
+    try:
+        fee = cancel_customer_reservation(token, g.user["id"], request.form.get("expected_fee"))
+    except ValueError as exc:
+        abort(409, str(exc))
+    if fee is None:
+        abort(400, "Only pending bookings or confirmed bookings up to pickup day can be cancelled before handover.")
+    flash(f"Your reservation was cancelled. Simulated cancellation fee: {format_cad(fee)}. No real money was transferred.")
+    if request.form.get("source") == "home":
+        return redirect(url_for("home", _anchor="my-trips"))
     return redirect(url_for("auth.my_reservations"))
 
 

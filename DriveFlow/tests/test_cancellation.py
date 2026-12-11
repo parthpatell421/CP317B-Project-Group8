@@ -36,7 +36,7 @@ class CancellationTests(unittest.TestCase):
         return token
 
     def post_cancel(self, token):
-        return self.client.post(f'/reservation/{token}/cancel', data={'csrf_token': 'test-token'})
+        return self.client.post(f'/reservation/{token}/cancel', data={'csrf_token': 'test-token', 'expected_fee':'3000'})
 
     def test_confirmed_cancellation_releases_dates_preserves_payment_and_total(self):
         token = self.reserve()
@@ -62,15 +62,14 @@ class CancellationTests(unittest.TestCase):
         self.assertEqual(self.client.post(f'/reservation/{token}/cancel').status_code, 400)
         self.assertEqual(database.get_reservation_by_token(token)['status'], 'Confirmed')
 
-    def test_cannot_cancel_on_pickup_day(self):
+    def test_can_cancel_on_pickup_day_before_handover(self):
         token = self.reserve(start=date.today().isoformat(), end=(date.today()+timedelta(days=2)).isoformat())
         self.login(self.user)
-        self.assertEqual(self.post_cancel(token).status_code, 400)
-        self.assertEqual(database.get_reservation_by_token(token)['status'], 'Confirmed')
+        self.assertEqual(self.post_cancel(token).status_code, 302)
+        self.assertEqual(database.get_reservation_by_token(token)['status'], 'Cancelled')
 
     def test_pending_release_still_works(self):
         token = self.reserve(confirmed=False)
         self.login(self.user)
-        self.assertEqual(self.post_cancel(token).status_code, 400)
         self.assertEqual(self.client.post(f'/reservation/{token}/release', data={'csrf_token': 'test-token'}).status_code, 302)
         self.assertEqual(database.get_reservation_by_token(token)['status'], 'Cancelled')

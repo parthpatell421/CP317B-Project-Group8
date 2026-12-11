@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from '_components.html' import icon,photo,badge with context %}
+{% from '_components.html' import icon,photo,badge,cancel_booking,review_booking with context %}
 {% block title %}DriveFlow | My reservations{% endblock %}
 {% block content %}
 <main class="container">
@@ -115,6 +115,7 @@
 
   </section>
 
+<div class="ops-actions"><a class="button button-outline" href="{{ url_for('ops.password') }}">Change password</a><a class="button button-outline" href="{{ url_for('ops.information') }}">Rental information</a></div>
 <!-- CURRENT LOYALTY MEMBERSHIP -->
 
 <section class="panel account-membership {{ active_membership | lower }}">
@@ -194,7 +195,7 @@
 
         {% endif %}
 
-        {% if booking.status == "Confirmed"
+        {% if booking.status in ['Confirmed','Active','Returned','Completed']
             and booking.discount_cents > 0 %}
 
             <p class="booking-savings">
@@ -222,14 +223,15 @@
     
     
     
-    </div><div class="booking-actions"><strong>{{ booking.total_cents|cad }}</strong><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a>
+    </div><div class="booking-actions"><strong>{{ (booking.total_cents+booking.delivery_fee_cents)|cad }}</strong><div class="ops-booking-links"><a class="button button-primary" href="{{ url_for('reservation_success', token=booking.access_token) }}">{{ 'Continue checkout' if booking.status == 'Pending' else 'View reservation' }} {{ icon('arrow',18) }}</a>
+      {% if booking.delivery_status != 'None' %}<span class="small muted">Delivery: {{ booking.delivery_status }}</span>{% endif %}
+      {% if booking.status == 'Cancelled' and booking.cancellation_refund_cents is not none %}<span class="small muted">Cancellation fee: {{ booking.cancellation_fee_cents|cad }} · Simulated rental refund: {{ booking.cancellation_refund_cents|cad }}</span>{% endif %}
+      {{ review_booking(booking) }}
       {% if booking.status == 'Confirmed' and booking.pickup_date > today %}
-        <form method="post" action="{{ url_for('cancel_reservation', token=booking.access_token) }}" onsubmit="return confirm('Cancel this reservation? This cannot be undone.')">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="button button-outline" type="submit">Cancel reservation</button>
-        </form>
+        {% if booking.delivery_status not in ['Requested','Approved'] %}<a class="button button-outline" href="{{ url_for('ops.change',token=booking.access_token) }}">Change dates</a><a class="button button-outline" href="{{ url_for('ops.delivery',token=booking.access_token) }}">Request delivery</a>{% endif %}
       {% endif %}
-      </div></article>
+      {{ cancel_booking(booking) }}
+      </div></div></article>
     {% else %}<div class="panel empty">{{ icon('car',44) }}<h2>You have no reservations yet.</h2><p>Let's find a vehicle for your next trip.</p><a class="button button-primary" href="{{ url_for('cars') }}">Browse vehicles {{ icon('arrow') }}</a></div>{% endfor %}
   </div>
 </main>

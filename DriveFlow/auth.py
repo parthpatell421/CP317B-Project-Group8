@@ -42,6 +42,7 @@ CUSTOMER_ROUTES = {
     "loyalty.submit_payment",
     "loyalty.payment_result",
     "loyalty.cancel_membership",
+    "ops.change", "ops.delivery", "ops.review", "ops.password",
 }
 
 
@@ -363,13 +364,7 @@ def logout():
 
 @auth.get("/my-reservations")
 def my_reservations():
-    with database.get_connection() as conn:
-        database.expire_pending(conn)
-        reservations = conn.execute("""
-            SELECT reservations.*, cars.make, cars.model, cars.category, cars.seats
-            FROM reservations JOIN cars ON cars.id = reservations.car_id
-            WHERE user_id = ? ORDER BY reservations.id DESC
-        """, (g.user["id"],)).fetchall()
+    reservations = database.customer_reservations(g.user["id"])
     return render_template("my_reservations.html", reservations=reservations)
 
 

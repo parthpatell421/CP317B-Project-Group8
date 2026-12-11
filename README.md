@@ -210,5 +210,14 @@ and 15% rental discounts. No real charges or automatic renewals occur.
 The first-rental welcome discount takes priority. Otherwise the membership
 discount or a better selected eligible coupon applies, never both. Membership
 pricing is saved when a reservation is created. Confirmed reservations can be
-cancelled before the pickup date for all tiers; tier-specific cancellation
-windows are not implemented.
+cancelled through pickup day before handover. Standard customer cancellations retain a simulated CA$30 fee, capped at the saved rental total. Active paid members, unpaid holds and staff cancellations have no fee.
+
+### Rental operations (local preview)
+- Admin: `/admin/overview`, `/admin/reservations`, `/admin/schedule`, `/admin/reviews`. Start a confirmed booking on its pickup day or later (before the scheduled return); record physical return, then complete. An overdue active rental blocks new reservations until returned. Service blocks are half-open date ranges and reject conflicting bookings.
+- Customer: My reservations provides date-change previews (five-minute confirmation window, original base and proportional discount), delivery requests (simulated $25 after approval), verified editable reviews after completion, and reservation details (no receipt downloads). Date changes retain the same vehicle and are unavailable with pending/approved delivery. Existing payment records remain intact; changes are logged as simulated adjustments.
+- Vehicle specifications are optional and staff-entered; no image assets were changed. The account page allows password changes; forgotten-password recovery requires a separately designed email verification workflow.
+- Database additions are idempotent; back up the local SQLite file and any custom database before running the new build. Use only fictional addresses and simulated payments. No Railway settings were changed.
+
+- Customer home: shows up to four active or recent reservations, prioritizing active/upcoming rentals and completed rentals awaiting reviews. Cancel pending holds or confirmed rentals through pickup day before handover; review completed rentals. All customer actions remain owner-scoped and CSRF-protected.
+
+- Customer cancellation: the displayed fee must match the server-calculated fee at confirmation. The fee and simulated rental refund are recorded separately from the original payment and rental total; approved delivery fees are waived. No real funds are charged or refunded.

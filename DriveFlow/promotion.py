@@ -17,7 +17,7 @@ def coupon_wallet(conn, user_id):
     history = conn.execute("""
         SELECT cars.category, reservations.coupon_code
         FROM reservations JOIN cars ON cars.id = reservations.car_id
-        WHERE user_id = ? AND status = 'Confirmed'
+        WHERE user_id = ? AND status IN ('Confirmed','Active','Returned','Completed')
     """, (user_id,)).fetchall()
     paid = len(history)
     used = Counter(row["coupon_code"] for row in history)

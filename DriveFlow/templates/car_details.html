@@ -11,9 +11,9 @@
         <h2>{{ car.make }} {{ car.model }}</h2><p class="muted">{{ car.category }} · {{ car.seats }} seats</p>
         <div class="detail-meta">{{ rating(car,'#reviews') }}<span class="availability {{ 'good' if bookable else ('bad' if not car.available or (days and car.date_conflict) else 'muted') }}">{{ icon('check' if bookable else 'alert',18) }}{{ 'Available for your dates' if bookable else ('Unavailable for these dates' if days or not car.available else 'Select dates to check availability') }}</span></div>
       </section>
-      <section class="panel padded"><h2>Vehicle overview</h2><div class="spec-grid"><div>{{ icon('car') }}<span><small>Vehicle type</small><strong>{{ car.category }}</strong></span></div><div>{{ icon('users') }}<span><small>Seating capacity</small><strong>{{ car.seats }} seats</strong></span></div></div></section>
+      <section class="panel padded"><h2>Vehicle overview</h2><div class="spec-grid"><div>{{ icon('car') }}<span><small>Vehicle type</small><strong>{{ car.category }}</strong></span></div><div>{{ icon('users') }}<span><small>Seating capacity</small><strong>{{ car.seats }} seats</strong></span></div>{% for key,label in [('transmission','Transmission'),('fuel_type','Fuel type'),('luggage','Luggage capacity'),('vehicle_class','Vehicle class'),('mileage_policy','Mileage policy')] %}{% if car[key] %}<div>{{ icon('car') }}<span><small>{{ label }}</small><strong>{{ car[key] }}</strong></span></div>{% endif %}{% endfor %}</div></section>
       <section class="panel padded" id="reviews"><h2>Customer reviews</h2>{{ rating(car) }}
-      {% for review in reviews %}<article class="review"><div><strong>{{ review.reviewer_name }}</strong><span class="rating">{{ icon('star',16) }} {{ review.rating }}/5</span></div><p>{{ review.comment }}</p></article>
+      {% for review in reviews %}<article class="review"><div><strong>{{ review.reviewer_name }}</strong>{% if review.reservation_id %}<small class="muted">Verified rental</small>{% endif %}<span class="rating">{{ icon('star',16) }} {{ review.rating }}/5</span></div><p>{{ review.comment }}</p></article>
       {% else %}<p class="muted">No reviews have been submitted for this vehicle yet.</p>{% endfor %}</section>
     </div>
     <aside class="panel padded booking-card">
